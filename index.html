@@ -395,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.14'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.15'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1956,14 +1956,18 @@ function pianoNote(r, c, pairs, baseOct) {
 // One-octave keyboard on INST/SND rows 7–8: semitone 0–12, or null for a gap / the ALL key
 const miniKey = (r, c) => r === 6 ? (c in BLACK ? BLACK[c] : null) : WHITE[c];
 const fretNote = (r, c) => 12 * (S.oct + 1) + 5 * (7 - r) + c;
-// KEYS page for a drum kit: row 3 = REPEAT rates · rows 4\u20136 = 4\u00d73 drum pads (C bottom-left \u2192 B top-right)
+// KEYS page for a drum kit: REPEAT rates · 4\u00d73 drum pads (C bottom-left \u2192 B top-right)
 // with LATCH and FULL VEL beside them · rows 7\u20138 = one-octave keyboard
 const kitKeys = () => { const tr = S.tracks[curTrack]; return activeMode === 3 && !page2 && tr.split && !!tr.kitName && !isLoopTrack(tr); };
 const kitBase = () => 12 * (S.oct + 2);
+// sections with an empty row between them: REPEAT (top) \u00b7 drum pads in the middle, LATCH / FULL VEL on the right
+// \u00b7 keyboard. LP MINI (7\u00d77 visible): REPEAT on row 2 and everything shifted to its columns.
+const KIT = () => isMini() ? { rpt: 1, d0: 1, side: 6 } : { rpt: 0, d0: 2, side: 7 }; // drum rows 3\u20135, keyboard 7\u20138
 function kitKeysNote(r, c) {
+  const K = KIT();
   if (r === 6) return c in BLACK ? kitBase() + BLACK[c] : null;
   if (r === 7) return kitBase() + WHITE[c];
-  if (r >= 3 && r <= 5 && c <= 3) return kitBase() + (5 - r) * 4 + c;
+  if (r >= 2 && r <= 4 && c >= K.d0 && c < K.d0 + 4) return kitBase() + (4 - r) * 4 + c - K.d0;
   return null;
 }
 // KEYS page note under a pad, including the KEYS transpose (← → buttons)
@@ -2674,9 +2678,10 @@ function padDesc(r, c) {
   switch (activeMode) {
     case 3: { // KEY/FRET
       if (kitKeys()) {
-        if (r === 2) return { label: RPT_LABELS[c] === 'OFF' ? 'REPEAT\nOFF' : RPT_LABELS[c], tone: (tr.rpt || 0) === c ? (c ? 'sel' : 'alldim') : 'white' };
-        if (r === 5 && c === 4) return { label: 'LATCH', tone: tr.latch ? 'sel' : 'white' };
-        if (r === 4 && c === 4) return { label: 'FULL\nVEL', tone: tr.fullVel ? 'sel' : 'white' };
+        const K = KIT();
+        if (r === K.rpt) return { label: RPT_LABELS[c] === 'OFF' ? 'REPEAT\nOFF' : RPT_LABELS[c], tone: (tr.rpt || 0) === c ? (c ? 'sel' : 'alldim') : 'white' };
+        if (r === 4 && c === K.side) return { label: 'LATCH', tone: tr.latch ? 'sel' : 'white' };
+        if (r === 3 && c === K.side) return { label: 'FULL\nVEL', tone: tr.fullVel ? 'sel' : 'white' };
         const n = kitKeysNote(r, c);
         if (n === null) return { tone: 'off' };
         if (r >= 6) return { label: noteName(n), tone: r === 6 ? 'dark' : 'keywhite' };
@@ -2820,9 +2825,10 @@ function padDown(r, c) {
   switch (activeMode) {
     case 3: {
       if (kitKeys()) {
-        if (r === 2) { setRpt(tr, c); say(c ? `REPEAT ${RPT_LABELS[c]} \u00b7 hold a pad to repeat it` : 'REPEAT off'); break; }
-        if (r === 5 && c === 4) { setLatch(tr, !tr.latch); say(`LATCH ${tr.latch ? 'on' : 'off'}`); break; }
-        if (r === 4 && c === 4) { tr.fullVel = !tr.fullVel; say(`FULL VELOCITY ${tr.fullVel ? 'on \u00b7 every hit at full level' : 'off \u00b7 pads follow how hard you hit'}`); break; }
+        const K = KIT();
+        if (r === K.rpt) { setRpt(tr, c); say(c ? `REPEAT ${RPT_LABELS[c]} \u00b7 hold a pad to repeat it` : 'REPEAT off'); break; }
+        if (r === 4 && c === K.side) { setLatch(tr, !tr.latch); say(`LATCH ${tr.latch ? 'on' : 'off'}`); break; }
+        if (r === 3 && c === K.side) { tr.fullVel = !tr.fullVel; say(`FULL VELOCITY ${tr.fullVel ? 'on \u00b7 every hit at full level' : 'off \u00b7 pads follow how hard you hit'}`); break; }
         if (kitKeysNote(r, c) === null) break;
       }
       const n = keysNote(r, c);
