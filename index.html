@@ -395,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.11'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.12'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -2049,18 +2049,44 @@ async function loopRecTap(slot) {
   const rec = audioRec = { slot, phase: 'wait', chunks: [], startT: 0, stopT: 0 };
   render();
   const resample = prefs.audioIn === '__out'; // "what I hear": the app's own output, without the click
-  try {
-    if (!resample) rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: prefs.audioIn ? { exact: prefs.audioIn } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    if (!AC.__grab) { AC.__grab = AC.audioWorklet.addModule(URL.createObjectURL(new Blob([REC_WORKLET], { type: 'text/javascript' }))); }
-    await AC.__grab;
-  } catch (e) { loopRecEnd(true); return say('Couldn\u2019t open the audio input (allow the microphone, or pick an input in Audio settings)'); }
+  if (!resample) {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('none');
+      const want = prefs.audioIn ? { exact: prefs.audioIn } : undefined;
+      const opts = id => ({ audio: { deviceId: id, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      rec.stream = await navigator.mediaDevices.getUserMedia(opts(want)).catch(e => {
+        if (want && e && e.name === 'OverconstrainedError') return navigator.mediaDevices.getUserMedia(opts(undefined)); // picked input gone: default
+        throw e;
+      });
+    } catch (e) {
+      loopRecEnd(true);
+      const blocked = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+      return say(blocked ? 'Microphone blocked here \u00b7 allow it in the browser, or open the GitHub Pages version \u00b7 \u201cWhat I hear\u201d (Audio settings) works without it'
+        : `Couldn\u2019t open the audio input (${(e && e.name) || 'no input'}) \u00b7 pick another in Audio settings`);
+    }
+  }
   if (audioRec !== rec) { if (rec.stream) rec.stream.getTracks().forEach(t => t.stop()); return; } // cancelled meanwhile
   rec.resample = resample;
-  const src = resample ? masterOut : AC.createMediaStreamSource(rec.stream), node = new AudioWorkletNode(AC, 'grab'), mute = AC.createGain();
+  const src = resample ? masterOut : AC.createMediaStreamSource(rec.stream), mute = AC.createGain();
   mute.gain.value = 0;
+  // capture: an AudioWorklet where allowed, else the older ScriptProcessor (some pages block worklet code)
+  let node = null;
+  try {
+    if (!AC.__grab) AC.__grab = AC.audioWorklet.addModule(URL.createObjectURL(new Blob([REC_WORKLET], { type: 'text/javascript' })));
+    await AC.__grab;
+    node = new AudioWorkletNode(AC, 'grab');
+    node.port.onmessage = e => rec.chunks.push(e.data);
+  } catch (e) {
+    AC.__grab = Promise.reject(e); AC.__grab.catch(() => {});
+    node = AC.createScriptProcessor(4096, 2, 2);
+    node.onaudioprocess = e => {
+      const ib = e.inputBuffer, d = [...Array(ib.numberOfChannels)].map((_, c) => ib.getChannelData(c).slice());
+      rec.chunks.push({ f: Math.round(e.playbackTime * AC.sampleRate) - ib.length, d }); // playbackTime = when this block ends up out: input started one block earlier
+    };
+  }
+  if (audioRec !== rec) { if (rec.stream) rec.stream.getTracks().forEach(t => t.stop()); return; }
   src.connect(node); node.connect(mute); mute.connect(AC.destination);
   rec.node = node; rec.src = src; rec.mute = mute;
-  node.port.onmessage = e => rec.chunks.push(e.data);
   rec.startT = playing ? nextBarT() : AC.currentTime;
   const go = () => { if (audioRec === rec && rec.phase === 'wait') { rec.phase = 'rec'; say(`${resample ? 'Resampling' : 'Recording'} loop ${slot + 1} \u00b7 tap the pad again to stop`); render(); } };
   if (playing) { say('Recording starts at the next bar'); setTimeout(go, Math.max(0, (rec.startT - AC.currentTime) * 1000)); } else go();
