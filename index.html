@@ -396,7 +396,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.21'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.22'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3301,9 +3301,9 @@ document.addEventListener('keydown', e => {
     tr.kitSel = ((n % 12) + 12) % 12;
     render();
   }
-  const stepEdit = ownTrack && activeMode === 2 && page2 && tr.sel >= 0;
+  // REC off: the computer keyboard only plays live. REC on + a selected step: the key adds or removes that note in the step
+  const stepEdit = S.rec && ownTrack && activeMode === 2 && page2 && tr.sel >= 0;
   if (stepEdit) {
-    // step edit with a selected step: the key adds or removes that note in the step
     commit();
     ensureClip(tr);
     const cl = tr.clips[tr.active];
