@@ -395,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.15'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.16'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1958,7 +1958,9 @@ const miniKey = (r, c) => r === 6 ? (c in BLACK ? BLACK[c] : null) : WHITE[c];
 const fretNote = (r, c) => 12 * (S.oct + 1) + 5 * (7 - r) + c;
 // KEYS page for a drum kit: REPEAT rates · 4\u00d73 drum pads (C bottom-left \u2192 B top-right)
 // with LATCH and FULL VEL beside them · rows 7\u20138 = one-octave keyboard
-const kitKeys = () => { const tr = S.tracks[curTrack]; return activeMode === 3 && !page2 && tr.split && !!tr.kitName && !isLoopTrack(tr); };
+// the same layout for an audio loop: the 12 pads play its slices (CHOP), pads past the last slice are dark
+const kitKeys = () => { const tr = S.tracks[curTrack]; return activeMode === 3 && !page2 && ((tr.split && !!tr.kitName) || isLoopTrack(tr)); };
+const drumPadNote = k => { const tr = S.tracks[curTrack]; return isLoopTrack(tr) ? (k < sliceCount(tr) ? sliceNote(k) : null) : kitBase() + k; };
 const kitBase = () => 12 * (S.oct + 2);
 // sections with an empty row between them: REPEAT (top) \u00b7 drum pads in the middle, LATCH / FULL VEL on the right
 // \u00b7 keyboard. LP MINI (7\u00d77 visible): REPEAT on row 2 and everything shifted to its columns.
@@ -1967,7 +1969,7 @@ function kitKeysNote(r, c) {
   const K = KIT();
   if (r === 6) return c in BLACK ? kitBase() + BLACK[c] : null;
   if (r === 7) return kitBase() + WHITE[c];
-  if (r >= 2 && r <= 4 && c >= K.d0 && c < K.d0 + 4) return kitBase() + (4 - r) * 4 + c - K.d0;
+  if (r >= 2 && r <= 4 && c >= K.d0 && c < K.d0 + 4) return drumPadNote((4 - r) * 4 + c - K.d0);
   return null;
 }
 // KEYS page note under a pad, including the KEYS transpose (← → buttons)
@@ -2683,8 +2685,9 @@ function padDesc(r, c) {
         if (r === 4 && c === K.side) return { label: 'LATCH', tone: tr.latch ? 'sel' : 'white' };
         if (r === 3 && c === K.side) return { label: 'FULL\nVEL', tone: tr.fullVel ? 'sel' : 'white' };
         const n = kitKeysNote(r, c);
-        if (n === null) return { tone: 'off' };
+        if (n === null) return { tone: r >= 2 && r <= 4 && c >= K.d0 && c < K.d0 + 4 ? 'stepout' : 'off' }; // a slice pad past the last slice
         if (r >= 6) return { label: noteName(n), tone: r === 6 ? 'dark' : 'keywhite' };
+        if (isLoopTrack(tr)) return { label: `SLICE\n${(4 - r) * 4 + c - K.d0 + 1}`, tone: tr.chop ? 'kit' : 'dim' };
         const own = tr.kit[n % 12];
         return { label: own ? PRESETS[own.preset].n : noteName(n), tone: 'kit' };
       }
@@ -2830,6 +2833,7 @@ function padDown(r, c) {
         if (r === 4 && c === K.side) { setLatch(tr, !tr.latch); say(`LATCH ${tr.latch ? 'on' : 'off'}`); break; }
         if (r === 3 && c === K.side) { tr.fullVel = !tr.fullVel; say(`FULL VELOCITY ${tr.fullVel ? 'on \u00b7 every hit at full level' : 'off \u00b7 pads follow how hard you hit'}`); break; }
         if (kitKeysNote(r, c) === null) break;
+        if (isLoopTrack(tr) && r <= 4 && !tr.chop) { commit(); tr.chop = true; } // a slice pad switches the loop to CHOP
       }
       const n = keysNote(r, c);
       info.v = liveVoice(curTrack, n, AC.currentTime);
