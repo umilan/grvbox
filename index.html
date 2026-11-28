@@ -395,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.10'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.11'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -825,7 +825,7 @@ function undo() { if (!hist.length) return say('Nothing to undo'); fut.push(snap
 function redo() { if (!fut.length) return say('Nothing to redo'); hist.push(snap()); restore(fut.pop()); say('Redo'); }
 
 /* ============================== AUDIO ============================== */
-let AC = null, master, NOISE;
+let AC = null, master, masterOut, clickOut, NOISE; // masterOut = what you hear (resampling taps it) · the click skips it
 const bus = [];
 function audio() {
   if (!AC) {
@@ -836,6 +836,8 @@ function audio() {
     comp.threshold.value = -14; comp.ratio.value = 4;
     master = AC.createGain(); master.gain.value = .8;
     master.connect(comp).connect(AC.destination);
+    masterOut = comp;
+    clickOut = AC.createGain(); clickOut.connect(AC.destination); // the metronome isn't resampled
     NOISE = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
     const d = NOISE.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -1197,8 +1199,8 @@ function playStep(st, t) {
 const CLICKS = ['BEEP', 'BLIP', 'WOOD', 'TICK', 'COW\nBELL', 'RIM', 'CLAVE', 'SHAKER'];
 function playClick(t, accent) {
   const c = AC, out = c.createGain();
-  out.gain.value = (S.clickVel + 1) / 8 * .45 * (accent ? 1 : .6);
-  out.connect(master);
+  out.gain.value = (S.clickVel + 1) / 8 * .45 * (accent ? 1 : .6) * .8;
+  out.connect(clickOut);
   const env = (g, dec) => { g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(.001, t + dec); };
   const tone = (type, f, dec, lvl = 1) => {
     const o = c.createOscillator(), g = c.createGain(), l = c.createGain();
@@ -2046,26 +2048,28 @@ async function loopRecTap(slot) {
   audio();
   const rec = audioRec = { slot, phase: 'wait', chunks: [], startT: 0, stopT: 0 };
   render();
+  const resample = prefs.audioIn === '__out'; // "what I hear": the app's own output, without the click
   try {
-    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: prefs.audioIn ? { exact: prefs.audioIn } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (!resample) rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: prefs.audioIn ? { exact: prefs.audioIn } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     if (!AC.__grab) { AC.__grab = AC.audioWorklet.addModule(URL.createObjectURL(new Blob([REC_WORKLET], { type: 'text/javascript' }))); }
     await AC.__grab;
   } catch (e) { loopRecEnd(true); return say('Couldn\u2019t open the audio input (allow the microphone, or pick an input in Audio settings)'); }
-  if (audioRec !== rec) { rec.stream.getTracks().forEach(t => t.stop()); return; } // cancelled meanwhile
-  const src = AC.createMediaStreamSource(rec.stream), node = new AudioWorkletNode(AC, 'grab'), mute = AC.createGain();
+  if (audioRec !== rec) { if (rec.stream) rec.stream.getTracks().forEach(t => t.stop()); return; } // cancelled meanwhile
+  rec.resample = resample;
+  const src = resample ? masterOut : AC.createMediaStreamSource(rec.stream), node = new AudioWorkletNode(AC, 'grab'), mute = AC.createGain();
   mute.gain.value = 0;
   src.connect(node); node.connect(mute); mute.connect(AC.destination);
   rec.node = node; rec.src = src; rec.mute = mute;
   node.port.onmessage = e => rec.chunks.push(e.data);
   rec.startT = playing ? nextBarT() : AC.currentTime;
-  const go = () => { if (audioRec === rec && rec.phase === 'wait') { rec.phase = 'rec'; say(`Recording loop ${slot + 1} \u00b7 tap the pad again to stop`); render(); } };
+  const go = () => { if (audioRec === rec && rec.phase === 'wait') { rec.phase = 'rec'; say(`${resample ? 'Resampling' : 'Recording'} loop ${slot + 1} \u00b7 tap the pad again to stop`); render(); } };
   if (playing) { say('Recording starts at the next bar'); setTimeout(go, Math.max(0, (rec.startT - AC.currentTime) * 1000)); } else go();
 }
 function loopRecEnd(cancel) {
   const rec = audioRec;
   if (!rec) return;
   audioRec = null;
-  try { rec.src && rec.src.disconnect(); rec.node && rec.node.disconnect(); rec.mute && rec.mute.disconnect(); } catch (e) {}
+  try { rec.src && rec.node && rec.src.disconnect(rec.node); rec.node && rec.node.disconnect(); rec.mute && rec.mute.disconnect(); } catch (e) {}
   if (rec.stream) rec.stream.getTracks().forEach(t => t.stop());
   render();
   return rec;
@@ -2084,7 +2088,7 @@ async function loopRecFinish() {
     });
   }
   const bars = playing ? Math.max(1, Math.round(buf.duration / barDur())) : guessBars(buf.duration, '');
-  const name = `REC ${rec.slot + 1}`;
+  const name = `${rec.resample ? 'RESAMPLE' : 'REC'} ${rec.slot + 1}`;
   const blob = new Blob([wavOf(buf)], { type: 'audio/wav' });
   loopSlots[rec.slot] = { name, bars, buf, blob };
   let kept = true;
@@ -3758,7 +3762,7 @@ async function ioAudio() {
   ioSelect(sel, opts, prefs.audioOut || '');
   let ins = [];
   try { ins = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) {}
-  ioSelect($io('ioAudioIn'), [['', 'System default'], ...ins.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || `Input ${i + 1}`])], prefs.audioIn || '');
+  ioSelect($io('ioAudioIn'), [['__out', 'What I hear (resample the app\u2019s output)'], ['', 'System default input'], ...ins.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || `Input ${i + 1}`])], prefs.audioIn || '');
   sel.disabled = !canPick;
   const unnamed = outs.some(d => d.deviceId && !d.label);
   $io('ioNames').hidden = !canPick || !unnamed;
