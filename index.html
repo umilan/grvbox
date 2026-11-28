@@ -376,6 +376,7 @@
     <section>
       <h3>Audio</h3>
       <label class="row">Output <select id="ioAudioOut"></select></label>
+      <label class="row">Input <select id="ioAudioIn" aria-label="Audio input (recording loops)"></select></label>
       <p class="note" id="ioAudioNote"></p>
       <button type="button" id="ioNames" class="link">Show device names</button>
     </section>
@@ -394,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.09'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.10'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -2022,6 +2023,86 @@ document.addEventListener('drop', e => {
   if (!f || !(/^audio\//.test(f.type) || /\.(wav|aiff?|mp3|ogg|flac|m4a)$/i.test(f.name))) return say('That isn\u2019t an audio file');
   loadLoopFile(c, f);
 });
+/* ---------- record a loop from the audio input: tap an empty loop pad = record, tap it again = stop ----------
+   While playing, recording starts and stops on bar lines, so the loop is a whole number of bars. */
+let audioRec = null; // { slot, phase: 'wait' | 'rec' | 'stopping', startT, stopT, chunks, stream, node }
+const REC_WORKLET = `registerProcessor('grab', class extends AudioWorkletProcessor {
+  process(inputs) { const ch = inputs[0]; if (ch && ch[0]) this.port.postMessage({ f: currentFrame, d: ch.map(x => x.slice()) }); return true; }
+});`;
+const barDur = () => stepDur() * STEPS;
+const nextBarT = () => nextT + ((STEPS - step % STEPS) % STEPS) * stepDur(); // the next bar line the sequencer will play
+async function loopRecTap(slot) {
+  if (audioRec && audioRec.slot !== slot) return say(`Recording loop ${audioRec.slot + 1} \u00b7 tap it to stop first`);
+  if (audioRec) { // stop: at the next bar line while playing, else now
+    if (audioRec.phase === 'wait') { loopRecEnd(true); return say('Recording cancelled'); }
+    if (audioRec.phase !== 'rec') return;
+    audioRec.phase = 'stopping';
+    audioRec.stopT = playing ? Math.max(nextBarT(), audioRec.startT + barDur() * .5) : AC.currentTime;
+    if (playing) say('Recording stops at the next bar');
+    setTimeout(() => loopRecFinish(), Math.max(0, (audioRec.stopT - AC.currentTime) * 1000) + 150);
+    render();
+    return;
+  }
+  audio();
+  const rec = audioRec = { slot, phase: 'wait', chunks: [], startT: 0, stopT: 0 };
+  render();
+  try {
+    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: prefs.audioIn ? { exact: prefs.audioIn } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (!AC.__grab) { AC.__grab = AC.audioWorklet.addModule(URL.createObjectURL(new Blob([REC_WORKLET], { type: 'text/javascript' }))); }
+    await AC.__grab;
+  } catch (e) { loopRecEnd(true); return say('Couldn\u2019t open the audio input (allow the microphone, or pick an input in Audio settings)'); }
+  if (audioRec !== rec) { rec.stream.getTracks().forEach(t => t.stop()); return; } // cancelled meanwhile
+  const src = AC.createMediaStreamSource(rec.stream), node = new AudioWorkletNode(AC, 'grab'), mute = AC.createGain();
+  mute.gain.value = 0;
+  src.connect(node); node.connect(mute); mute.connect(AC.destination);
+  rec.node = node; rec.src = src; rec.mute = mute;
+  node.port.onmessage = e => rec.chunks.push(e.data);
+  rec.startT = playing ? nextBarT() : AC.currentTime;
+  const go = () => { if (audioRec === rec && rec.phase === 'wait') { rec.phase = 'rec'; say(`Recording loop ${slot + 1} \u00b7 tap the pad again to stop`); render(); } };
+  if (playing) { say('Recording starts at the next bar'); setTimeout(go, Math.max(0, (rec.startT - AC.currentTime) * 1000)); } else go();
+}
+function loopRecEnd(cancel) {
+  const rec = audioRec;
+  if (!rec) return;
+  audioRec = null;
+  try { rec.src && rec.src.disconnect(); rec.node && rec.node.disconnect(); rec.mute && rec.mute.disconnect(); } catch (e) {}
+  if (rec.stream) rec.stream.getTracks().forEach(t => t.stop());
+  render();
+  return rec;
+}
+async function loopRecFinish() {
+  const rec = loopRecEnd();
+  if (!rec || !rec.chunks.length) return say('Nothing was recorded');
+  const sr = AC.sampleRate, nch = Math.max(...rec.chunks.map(c => c.d.length));
+  const a = Math.round(rec.startT * sr), b = Math.round(rec.stopT * sr), len = Math.max(1, b - a);
+  const buf = AC.createBuffer(nch, len, sr);
+  for (let ch = 0; ch < nch; ch++) {
+    const out = buf.getChannelData(ch);
+    rec.chunks.forEach(c => {
+      const d = c.d[ch] || c.d[0];
+      for (let i = 0; i < d.length; i++) { const k = c.f + i - a; if (k >= 0 && k < len) out[k] = d[i]; }
+    });
+  }
+  const bars = playing ? Math.max(1, Math.round(buf.duration / barDur())) : guessBars(buf.duration, '');
+  const name = `REC ${rec.slot + 1}`;
+  const blob = new Blob([wavOf(buf)], { type: 'audio/wav' });
+  loopSlots[rec.slot] = { name, bars, buf, blob };
+  let kept = true;
+  try { await loopDB.put(rec.slot, { name, bars, blob }); } catch (e) { kept = false; }
+  say(`Loop ${rec.slot + 1} recorded \u00b7 ${bars} bar${bars > 1 ? 's' : ''}${kept ? '' : ' \u00b7 kept for this session only'} \u00b7 tap it to play`);
+  render();
+}
+function wavOf(buf) { // 16-bit PCM WAV
+  const nch = buf.numberOfChannels, n = buf.length, ab = new ArrayBuffer(44 + n * nch * 2), v = new DataView(ab);
+  const w = (o, str) => [...str].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * nch * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, nch, true); v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * nch * 2, true); v.setUint16(32, nch * 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * nch * 2, true);
+  const chs = [...Array(nch)].map((_, c) => buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < nch; c++) { const x = Math.max(-1, Math.min(1, chs[c][i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  return ab;
+}
 // fetch + decode a slot's audio the first time it's needed
 function ensureLoopBuf(i) {
   const L = loopSlots[i];
@@ -2446,7 +2527,9 @@ function padDesc(r, c) {
         if (r === 3) return { label: `KIT\n${KITS[c].n}`, tone: tr.loop < 0 && tr.split && tr.kitName === KITS[c].n ? 'sel' : 'kit' };
         if (r === 4) { // audio loop slots: your own files
           const L = loopSlots[c];
-          if (!L) return { label: 'DROP\nWAV', tone: 'empty' }; // drag an audio file onto it (tap = pick a file)
+          if (audioRec && audioRec.slot === c) // recording from the audio input: blinks while waiting for a bar line
+            return { label: audioRec.phase === 'rec' ? 'REC\nTAP = STOP' : audioRec.phase === 'stopping' ? 'REC\nSTOPPING' : 'REC\nWAIT', tone: audioRec.phase === 'rec' ? 'rec' : 'recwait' };
+          if (!L) return { label: 'REC /\nDROP WAV', tone: 'empty' }; // tap = record from the audio input · or drag an audio file onto it
           return { label: `${L.name.slice(0, 10)}\n${L.bars} BAR`, tone: tr.loop === c ? 'sel' : 'white' };
         }
         if (isLoopTrack(tr)) { // a loop: CHOP switch + up to 12 slice pads instead of the keyboard
@@ -2608,7 +2691,7 @@ function padDown(r, c) {
           say(`${labelOf(trackButtons[curTrack])} · ${KITS[c].n} kit (C kick, D snare, F# hat…)`);
           info.v = voice(curTrack, 48, AC.currentTime);
         } else if (r === 4) { // audio loops: empty = load a file · loaded = play it on this track (tap again = off)
-          if (!loopSlots[c]) { loopTarget = c; loopFile.click(); break; }
+          if (!loopSlots[c] || (audioRec && audioRec.slot === c)) { loopRecTap(c); break; } // empty: record from the audio input
           tr.loop = tr.loop === c ? -1 : c;
           if (tr.loop < 0) stopLoop(tr); else { ensureLoopBuf(c); tr.chop = true; } // picked loops come chopped into 8 slices
           const L = loopSlots[c], name = labelOf(trackButtons[curTrack]);
@@ -3673,6 +3756,9 @@ async function ioAudio() {
   try { outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput'); } catch (e) {}
   const opts = [['', 'System default'], ...outs.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || `Output ${i + 1}`])];
   ioSelect(sel, opts, prefs.audioOut || '');
+  let ins = [];
+  try { ins = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) {}
+  ioSelect($io('ioAudioIn'), [['', 'System default'], ...ins.filter(d => d.deviceId && d.deviceId !== 'default').map((d, i) => [d.deviceId, d.label || `Input ${i + 1}`])], prefs.audioIn || '');
   sel.disabled = !canPick;
   const unnamed = outs.some(d => d.deviceId && !d.label);
   $io('ioNames').hidden = !canPick || !unnamed;
@@ -3884,6 +3970,7 @@ $io('ioAudioOut').addEventListener('change', e => {
   prefs.audioOut = e.target.value; savePrefs();
   if (AC && AC.setSinkId) AC.setSinkId(prefs.audioOut).then(() => say('Audio output changed'), () => say('Couldn\u2019t switch to that output'));
 });
+$io('ioAudioIn').addEventListener('change', e => { prefs.audioIn = e.target.value; savePrefs(); say('Audio input changed \u00b7 used for recording loops'); });
 $io('ioNames').addEventListener('click', async () => {
   try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); } catch (e) {}
   ioAudio();
