@@ -395,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.18'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.19'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1034,7 +1034,7 @@ function voiceSynth(ti, note, t, vel = 1) {
   const lt = S.tracks[ti];
   if (lt.loop >= 0 && loopSlots[lt.loop]) { if (lt.chop) { // a slice loops for as long as its note is held
       const src = startSlice(lt, ti, t, sliceOf(note, sliceCount(lt)));
-      if (lt.sliceMode === 'end') return SILENT; // TO END: plays on to the end of the loop whatever you do
+      if ((lt.sliceMode || 'slice') !== 'gate') return SILENT; // TO END / SLICE ONLY play out whatever you do; only GATE stops on release
       return { stop(t2) { if (src && lt._loopSrc === src) { try { src.stop(Math.max(t2, t)); } catch (e) {} lt._loopSrc = null; } } };
     }
     startLoop(lt, ti, t); return SILENT; } // any note launches the loop from its start
@@ -1963,8 +1963,8 @@ const fretNote = (r, c) => 12 * (S.oct + 1) + 5 * (7 - r) + c;
 const kitKeys = () => { const tr = S.tracks[curTrack]; return activeMode === 3 && !page2 && ((tr.split && !!tr.kitName) || isLoopTrack(tr)); };
 const SLICE_MODES = [ // rows top \u2192 bottom, left of the slice pads
   { id: 'end', label: 'TO\nEND', say: 'to the end of the loop' },
-  { id: 'gate', label: 'GATE', say: 'on through the loop while you hold the pad' },
-  { id: 'slice', label: 'SLICE\nONLY', say: 'only the chopped part, looping while you hold the pad' },
+  { id: 'gate', label: 'GATE', say: 'on through the loop only while you hold the pad' },
+  { id: 'slice', label: 'SLICE\nONLY', say: 'their whole chopped part once, even if you let go' },
 ];
 const drumPadNote = k => { const tr = S.tracks[curTrack]; return isLoopTrack(tr) ? (k < sliceCount(tr) ? sliceNote(k) : null) : kitBase() + k; };
 const kitBase = () => 12 * (S.oct + 2);
@@ -2372,12 +2372,12 @@ function startSlice(tr, i, t, k) {
   src.buffer = buf;
   src.playbackRate.value = region / (steps * stepDur()); // stays in time with the tempo
   src.connect(bus[i].input);
-  // slice play modes (KEYS page, loop tracks): SLICE = only this slice, looping while held (default) \u00b7
-  // GATE = from this slice on through the loop, while held \u00b7 TO END = from this slice to the end of the loop
+  // slice play modes (KEYS page, loop tracks): SLICE ONLY = the whole slice once, to its end (default) \u00b7
+  // GATE = from this slice on through the loop, only while held \u00b7 TO END = from this slice to the end of the loop
   const mode = tr.sliceMode || 'slice';
-  if (mode === 'slice') { src.loop = true; src.loopStart = region * k; src.loopEnd = region * (k + 1); }
-  else if (mode === 'gate') { src.loop = true; src.loopStart = 0; src.loopEnd = region * N; }
-  src.start(t, region * k);
+  if (mode === 'gate') { src.loop = true; src.loopStart = 0; src.loopEnd = region * N; src.start(t, region * k); }
+  else if (mode === 'slice') src.start(t, region * k, region);
+  else src.start(t, region * k);
   tr._loopSrc = src;
   flashTrack(i, t);
   flashNote(i, sliceNote(k), t);
