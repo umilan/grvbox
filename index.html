@@ -395,7 +395,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.16'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.17'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1034,6 +1034,7 @@ function voiceSynth(ti, note, t, vel = 1) {
   const lt = S.tracks[ti];
   if (lt.loop >= 0 && loopSlots[lt.loop]) { if (lt.chop) { // a slice loops for as long as its note is held
       const src = startSlice(lt, ti, t, sliceOf(note, sliceCount(lt)));
+      if (lt.sliceMode === 'end') return SILENT; // TO END: plays on to the end of the loop whatever you do
       return { stop(t2) { if (src && lt._loopSrc === src) { try { src.stop(Math.max(t2, t)); } catch (e) {} lt._loopSrc = null; } } };
     }
     startLoop(lt, ti, t); return SILENT; } // any note launches the loop from its start
@@ -1960,6 +1961,11 @@ const fretNote = (r, c) => 12 * (S.oct + 1) + 5 * (7 - r) + c;
 // with LATCH and FULL VEL beside them · rows 7\u20138 = one-octave keyboard
 // the same layout for an audio loop: the 12 pads play its slices (CHOP), pads past the last slice are dark
 const kitKeys = () => { const tr = S.tracks[curTrack]; return activeMode === 3 && !page2 && ((tr.split && !!tr.kitName) || isLoopTrack(tr)); };
+const SLICE_MODES = [ // rows top \u2192 bottom, left of the slice pads
+  { id: 'end', label: 'TO\nEND', say: 'to the end of the loop' },
+  { id: 'gate', label: 'GATE', say: 'on through the loop while you hold the pad' },
+  { id: 'slice', label: 'SLICE\nONLY', say: 'only the chopped part, looping while you hold the pad' },
+];
 const drumPadNote = k => { const tr = S.tracks[curTrack]; return isLoopTrack(tr) ? (k < sliceCount(tr) ? sliceNote(k) : null) : kitBase() + k; };
 const kitBase = () => 12 * (S.oct + 2);
 // sections with an empty row between them: REPEAT (top) \u00b7 drum pads in the middle, LATCH / FULL VEL on the right
@@ -2049,7 +2055,7 @@ function projectState() {
   return {
     v: 2, bpm: S.bpm, swing: S.swing, clickSnd: S.clickSnd, clickVel: S.clickVel, oct: S.oct, transpose: S.transpose,
     tracks: S.tracks.map(t => ({ preset: t.preset, L: t.L, fxOn: t.fxOn, fxP: t.fxP, fxFocus: t.fxFocus, lp: t.lp, clips: t.clips,
-      active: t.active, stopped: t.stopped, arp: t.arp, latch: t.latch, rpt: t.rpt, fullVel: t.fullVel, chop: t.chop, slices: t.slices, split: t.split, kit: t.kit, kitName: t.kitName, kitSel: t.kitSel, mute: t.mute, solo: t.solo, vol: t.vol, last: t.last, loop: t.loop })),
+      active: t.active, stopped: t.stopped, arp: t.arp, latch: t.latch, rpt: t.rpt, sliceMode: t.sliceMode, fullVel: t.fullVel, chop: t.chop, slices: t.slices, split: t.split, kit: t.kit, kitName: t.kitName, kitSel: t.kitSel, mute: t.mute, solo: t.solo, vol: t.vol, last: t.last, loop: t.loop })),
   };
 }
 function applyProject(p) {
@@ -2366,7 +2372,11 @@ function startSlice(tr, i, t, k) {
   src.buffer = buf;
   src.playbackRate.value = region / (steps * stepDur()); // stays in time with the tempo
   src.connect(bus[i].input);
-  src.loop = true; src.loopStart = region * k; src.loopEnd = region * (k + 1); // repeats until the note ends
+  // slice play modes (KEYS page, loop tracks): SLICE = only this slice, looping while held (default) \u00b7
+  // GATE = from this slice on through the loop, while held \u00b7 TO END = from this slice to the end of the loop
+  const mode = tr.sliceMode || 'slice';
+  if (mode === 'slice') { src.loop = true; src.loopStart = region * k; src.loopEnd = region * (k + 1); }
+  else if (mode === 'gate') { src.loop = true; src.loopStart = 0; src.loopEnd = region * N; }
   src.start(t, region * k);
   tr._loopSrc = src;
   flashTrack(i, t);
@@ -2683,6 +2693,10 @@ function padDesc(r, c) {
         const K = KIT();
         if (r === K.rpt) return { label: RPT_LABELS[c] === 'OFF' ? 'REPEAT\nOFF' : RPT_LABELS[c], tone: (tr.rpt || 0) === c ? (c ? 'sel' : 'alldim') : 'white' };
         if (r === 4 && c === K.side) return { label: 'LATCH', tone: tr.latch ? 'sel' : 'white' };
+        if (isLoopTrack(tr) && c === K.d0 - 1 && r >= 2 && r <= 4) { // how a slice plays (one of three)
+          const m = SLICE_MODES[r - 2];
+          return { label: m.label, tone: (tr.sliceMode || 'slice') === m.id ? 'sel' : 'white' };
+        }
         if (r === 3 && c === K.side) return { label: 'FULL\nVEL', tone: tr.fullVel ? 'sel' : 'white' };
         const n = kitKeysNote(r, c);
         if (n === null) return { tone: r >= 2 && r <= 4 && c >= K.d0 && c < K.d0 + 4 ? 'stepout' : 'off' }; // a slice pad past the last slice
@@ -2830,6 +2844,12 @@ function padDown(r, c) {
       if (kitKeys()) {
         const K = KIT();
         if (r === K.rpt) { setRpt(tr, c); say(c ? `REPEAT ${RPT_LABELS[c]} \u00b7 hold a pad to repeat it` : 'REPEAT off'); break; }
+        if (isLoopTrack(tr) && c === K.d0 - 1 && r >= 2 && r <= 4) {
+          const m = SLICE_MODES[r - 2];
+          commit(); tr.sliceMode = m.id; tr.chop = true;
+          say(`Slices play ${m.say}`);
+          break;
+        }
         if (r === 4 && c === K.side) { setLatch(tr, !tr.latch); say(`LATCH ${tr.latch ? 'on' : 'off'}`); break; }
         if (r === 3 && c === K.side) { tr.fullVel = !tr.fullVel; say(`FULL VELOCITY ${tr.fullVel ? 'on \u00b7 every hit at full level' : 'off \u00b7 pads follow how hard you hit'}`); break; }
         if (kitKeysNote(r, c) === null) break;
