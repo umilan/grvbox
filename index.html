@@ -396,7 +396,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.27'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.28'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3625,7 +3625,7 @@ function pickSection(i) {
   if (i === activeMode) page2 = !page2; else { activeMode = i; page2 = false; }
   releaseAll(); render();
 }
-function openMidi() { midiOutPage = midiPage ? !midiOutPage : false; midiPage = true; appSettings = false; projPage = false; settings = false; releaseAll(); startMidi(); render(); }
+function openMidi() { midiOutPage = midiPage ? !midiOutPage : true; /* MIDI opens on ARP & LATCH; tap again for input routing */ midiPage = true; appSettings = false; projPage = false; settings = false; releaseAll(); startMidi(); render(); }
 function renderModes() {
   modeButtons.forEach((m, j) => {
     m.setAttribute('aria-checked', String(j === activeMode && !appSettings && !projPage && !midiPage));
@@ -3642,7 +3642,7 @@ function syncFnKeys() {
   fnKeys.CLICK.classList.toggle('settings', settings);
   fnKeys.SET2.setAttribute('aria-pressed', String(appSettings));
   fnKeys.MIDI.setAttribute('aria-pressed', String(midiPage));
-  fnKeys.MIDI.classList.toggle('bright', midiPage && midiOutPage);
+  fnKeys.MIDI.classList.toggle('bright', midiPage && !midiOutPage); // second page (routing) = bright
   fnKeys.LOAD.setAttribute('aria-pressed', String(projPage === 'load'));
   fnKeys.TAP.querySelector('.small').textContent = `${S.bpm} BPM`;
 }
