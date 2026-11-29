@@ -295,6 +295,7 @@
   .grid .btn.btn.fn.rec.recarm.recarm:not(.down) { background: var(--rec-off, color-mix(in srgb, var(--rec) 32%, #000)); color: var(--rec-off-ink, #f8e3e2); background-image: none; }
   .blinkon .grid .btn.btn.fn.rec.recarm.recarm:not(.down) { background: var(--rec); color: var(--rec-ink); }
   .btn.pad.hilite { background: var(--pad-down); color: var(--pad-down-ink); font-weight: 500; } /* blink peak of something that is on */
+  .btn.pad.selpage { background: var(--mode-bright); color: var(--mode-bright-ink); font-weight: 600; } /* the selected-page colour (as the lit section key on page 2) */
   .btn.pad.tab { background: var(--tab, var(--key-dark)); color: var(--tab-ink, var(--key-dark-ink)); }
   .btn.pad.tabon { background: var(--tab-on, var(--sel)); color: var(--tab-on-ink, var(--sel-ink)); font-weight: 600; }
   .btn.pad.sel { background: var(--sel); color: var(--sel-ink); font-weight: 500; }
@@ -422,7 +423,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.49'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.50'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3054,7 +3055,8 @@ function padDesc(r, c) {
         const fx = fxAt(r);
         // active colour = on, idle = off (same as page 1); the edited effect blinks between its state and idle B
         const state = tr.fxOn[fx] ? 'sel' : 'empty';
-        if (fx === tr.fxFocus) return { label: FX[fx].n + (tr.fxOn[fx] ? '' : '\nOFF'), tone: blinkTone(state) };
+        // the edited effect flashes between its state (active / no colour) and the selected-page colour (like the FX key)
+        if (fx === tr.fxFocus) return { label: FX[fx].n + (tr.fxOn[fx] ? '' : '\nOFF'), tone: selBlink ? 'selpage' : state };
         return { label: FX[fx].n, tone: state };
       }
       const p = FX[tr.fxFocus].p, P = tr.fxP[tr.fxFocus];
@@ -3715,7 +3717,7 @@ function clipTap(r, c) {
 }
 
 /* ============================== RENDER ============================== */
-const TONES = ['tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
+const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
 function renderPads() {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const b = pads[r][c], d = padDesc(r, c);
@@ -4256,7 +4258,7 @@ function applyTheme(id) {
 const ROLE_FALLBACK = { tab: 'keyD', tabOn: 'sel', keyW: 'keyL', kit: 'keyL', xy: 'pad', step: 'pad', stepon: 'keyD', playhead: 'sel', warning: 'rec', clipempty: 'empty', clipoff: 'keyD' }; // stepout has none: off // roles a theme may leave out
 const led = role => (theme[role] || SHARED_ROLES[role] || theme[ROLE_FALLBACK[role]] || [, 0])[1];
 const ledFaint = i => i <= 0 ? 0 : i <= 3 ? 1 : i - ((i - 4) % 4) + 3; // the same hue's faint step
-const PAD_ROLE = { tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied',
+const PAD_ROLE = { selpage: 'bright', tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied',
   armon: 'rec', armoff: 'arm', alldim: 'allDim', dim: 'dim', empty: 'empty', emptycur: 'emptyCur', sel: 'sel', hot: 'hot', rec: 'rec' };
 // the LED colour of one on-screen button, from what it means (not from its pixels)
 // Original theme: nearest Launchpad palette colour to the button's screen colour
