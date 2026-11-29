@@ -186,6 +186,7 @@
   .io .edrow .sw { cursor: pointer; }
   .io .edrow .sw i { position: absolute; inset: 0; pointer-events: none; }
   .io .edrow .sw { padding: 0; }
+  .io hr.eddiv { border: 0; border-top: 1px solid #3a3a3a; margin: 12px 0 8px; }
   .io .edrow.pal { grid-template-columns: 1fr 22px 82px 24px; }
   .io .edrow .led { font: 13px/1 ui-monospace, monospace; color: var(--screen-dim); }
   .io .edrow { position: relative; }
@@ -410,7 +411,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.35'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.36'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -4008,19 +4009,35 @@ const THEMES = {
    idle = interactive, off · idleB = second idle (round side buttons, black keys, drum kits, MUTE, empty steps, XY)
    active = on / selected / filled · space = non-interactive space · pressed = being pressed
    played = overlay on a note while it sounds · column = the selected track's column */
+// the Launchpad's full 128-colour palette (velocity \u2192 colour), for the theme editor's palette picker
+const LP_PAL_FULL = '000000 1E1E1E 7F7F7F FFFFFF FF4C4C FF0000 590000 190000 FFBD6C FF5400 591D00 271B00 FFFF4C FFFF00 595900 191900 88FF4C 54FF00 1D5900 142B00 4CFF4C 00FF00 005900 001900 4CFF5E 00FF19 00590D 001902 4CFF88 00FF55 00591D 001F12 4CFFB7 00FF99 005935 001912 4CC3FF 00A9FF 004152 001019 4C88FF 0055FF 001D59 000819 4C4CFF 0000FF 000059 000019 874CFF 5400FF 190064 0F0030 FF4CFF FF00FF 590059 190019 FF4C87 FF0054 59001D 220013 FF1500 993500 795100 436400 033900 005735 00547F 0000FF 00454F 2500CC 7F7F7F 202020 FF0000 BDFF2D AFED06 64FF09 108B00 00FF87 00A9FF 002AFF 3F00FF 7A00FF B21A7D 402100 FF4A00 88E106 72FF15 00FF00 3BFF26 59FF71 38FFCC 5B8AFF 3151C6 877FE9 D31DFF FF005D FF7F00 B9B000 90FF00 835D07 392B00 144C10 0D5038 15152A 16205A 693C1C A8000A DE513D D86A1C FFE126 9EE12F 67B50F 1E1E30 DCFF6B 80FFBD 9A99FF 8E66FF 404040 757575 E0FFFF A00000 350000 1AD000 074200 B9B000 3F3100 B35F00 4B1502'.split(' ').map(h => '#' + h.toLowerCase());
+const LP_PAL = [[0, 0, 0, 0], [1, 28, 28, 28], [2, 124, 124, 124], [3, 255, 255, 255], [4, 255, 76, 76], [5, 255, 0, 0],
+  [6, 89, 0, 0], [9, 255, 84, 0], [8, 255, 189, 108], [12, 255, 255, 76], [13, 255, 255, 0], [14, 89, 89, 0], [15, 25, 25, 0],
+  [21, 0, 255, 0], [22, 0, 89, 0], [37, 0, 169, 255], [41, 76, 136, 255], [45, 0, 0, 255], [46, 0, 0, 89], [47, 0, 0, 25],
+  [49, 135, 76, 255], [52, 255, 76, 255], [53, 255, 0, 255], [54, 89, 0, 89], [55, 25, 0, 25], [56, 255, 76, 135], [57, 255, 0, 84], [58, 89, 0, 29]];
 const TOKENS = [
-  ['idle', 'Idle (off)'], ['idleB', 'Idle B'], ['keys', 'White keys'], ['active', 'Active'], ['space', 'Non-interactive space'],
-  ['pressed', 'Pressed'], ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'], ['warning', 'Warning (REC, CLEAR)'], ['success', 'Success (SAVE, PLAY)'], ['playOff', 'PLAY passive'], ['recOff', 'REC passive'], ['tint', 'Side buttons tint (overlay)'],
+  ['idle', 'Idle (off)'], ['idleB', 'Idle B'], ['keys', 'White keys'], ['keysB', 'Black keys'], ['active', 'Active'], ['space', 'Non-interactive space'],
+  ['pressed', 'Pressed'], ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'], ['warning', 'Warning (REC, CLEAR)'], ['success', 'Success (SAVE, PLAY)'], ['playOff', 'PLAY passive'], ['recOff', 'REC passive'],
+  ['side', 'Side buttons'], ['sideOn', 'Side buttons active'],
+  // below the divider: colours that follow one of the above until you change them
+  ['kit', 'Drum kits'], ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
+  ['queued', 'Queued clips'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['copied', 'Copied (DUP)'], ['recDim', 'REC waiting'],
 ];
+const TOKEN_DIVIDER = 'sideOn'; // a line after this one
+// colours that follow another until set (also: themes saved before they existed)
+const TOKEN_BASE = { keysB: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
+  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', copied: 'success', recDim: 'idleB' };
+const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || ['#000000', 0];
+const OVERLAY_TOKENS = new Set(['played', 'playhead', 'column']); // laid over other colours: they keep their opacity
 const TOKEN_ROLES = { // role -> token
-  pad: 'idle', keyL: 'idle', keyW: 'keys', empty: 'idle', solo: 'idle', arm: 'idle', clipoff: 'idle',
-  clipempty: 'idleB', // empty clip slots
-  fn: 'idleB', // round side buttons
-  keyD: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', dim: 'idleB', recDim: 'idleB', queuedDim: 'idleB', mute: 'idleB', allDim: 'idleB',
-  sel: 'active', hot: 'active', stepon: 'active', fnDown: 'active', fnOn: 'active', queued: 'active',
+  pad: 'idle', keyL: 'idle', keyW: 'keys', empty: 'idle', solo: 'solo', arm: 'idle', clipoff: 'clipoff',
+  clipempty: 'clipempty', // empty clip slots
+  fn: 'side', fnOn: 'sideOn', // round side buttons
+  keyD: 'keysB', kit: 'kit', xy: 'xy', step: 'step', dim: 'dim', recDim: 'recDim', queuedDim: 'idleB', mute: 'mute', allDim: 'dim',
+  sel: 'active', hot: 'active', stepon: 'stepon', fnDown: 'active', queued: 'queued',
   rec: 'warning', warning: 'warning', // REC on, recording clips, CLEAR on
   success: 'success', // SAVE waiting for a slot
-  muteOn: 'active', soloOn: 'active', copied: 'success', playOff: 'playOff', recOff: 'recOff',
+  muteOn: 'muteOn', soloOn: 'soloOn', copied: 'copied', playOff: 'playOff', recOff: 'recOff',
   bright: 'pressed', press: 'pressed', stepout: 'space', emptyCur: 'column', playhead: 'playhead',
 };
 const MONO_TOKENS = {
@@ -4040,14 +4057,25 @@ function tokenTheme(name, tokens) {
     return ['#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * .32).toString(16).padStart(2, '0')).join(''), ledDimHue(i)]; };
   if (!tokens.playOff) tokens.playOff = dimOf(tokens.success[0], tokens.success[1]); // … and before PLAY / REC passive: dimmed green / red
   if (!tokens.recOff) tokens.recOff = dimOf(tokens.warning[0], tokens.warning[1]);
-  if (!tokens.tint) tokens.tint = ['rgba(255, 0, 255, 0.5)', 0]; // … and before the side-button tint: magenta at 50 %
+  // side buttons got their own colours in v2.36 (before: idle B / active with a tint laid over them)
+  const mixTint = base => {
+    const tint = tokens.tint ? rgbaOf(tokens.tint[0]) : null, bm = /^#?([0-9a-f]{6})/i.exec(base[0]);
+    if (!tint || !bm || tint[3] < .02) return [...base];
+    const n = parseInt(bm[1], 16), mix = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v + (tint[i] - v) * tint[3]));
+    const hex = '#' + mix.map(v => v.toString(16).padStart(2, '0')).join('');
+    let best = 0, bd = Infinity; // nearest of the whole LED palette
+    LP_PAL_FULL.forEach((h, i) => { const q = parseInt(h.slice(1), 16), d = ((q >> 16) - mix[0]) ** 2 + (((q >> 8) & 255) - mix[1]) ** 2 + ((q & 255) - mix[2]) ** 2; if (d < bd) { bd = d; best = i; } });
+    return [hex, best];
+  };
+  if (!tokens.side) tokens.side = mixTint(tokens.idleB.length ? tokens.idleB : ['#404040', 1]);
+  if (!tokens.sideOn) tokens.sideOn = mixTint(tokens.active);
   const t = { name, tokens, noteBoost: true };
-  Object.entries(TOKEN_ROLES).forEach(([role, tk]) => { t[role] = [...tokens[tk]]; });
+  Object.entries(TOKEN_ROLES).forEach(([role, tk]) => { t[role] = [...tokOf(tokens, tk)]; });
   t.queuedDim = [null, tokens.idleB[1]];
   const pl = tokens.played[0];
   t.vars = { '--note-own': pl, '--note-other': pl, '--pulse': pl, '--pulse-sel': pl, '--off-edge': 'transparent', '--rec-dim-ink': '#f2f2f2',
     '--colhl': tokens.column[0], // laid over the cells of the selected track's column
-    '--roundtint': tokens.tint[0], // laid over every round side button
+    '--roundtint': 'transparent', // (side buttons have their own colours now)
     '--page': tokens.space[0] }; // non-interactive space = the page behind the grid
   return t;
 }
@@ -4114,12 +4142,6 @@ const PAD_ROLE = { hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit',
   armon: 'rec', armoff: 'arm', alldim: 'allDim', dim: 'dim', empty: 'empty', emptycur: 'emptyCur', sel: 'sel', hot: 'hot', rec: 'rec' };
 // the LED colour of one on-screen button, from what it means (not from its pixels)
 // Original theme: nearest Launchpad palette colour to the button's screen colour
-// the Launchpad's full 128-colour palette (velocity \u2192 colour), for the theme editor's palette picker
-const LP_PAL_FULL = '000000 1E1E1E 7F7F7F FFFFFF FF4C4C FF0000 590000 190000 FFBD6C FF5400 591D00 271B00 FFFF4C FFFF00 595900 191900 88FF4C 54FF00 1D5900 142B00 4CFF4C 00FF00 005900 001900 4CFF5E 00FF19 00590D 001902 4CFF88 00FF55 00591D 001F12 4CFFB7 00FF99 005935 001912 4CC3FF 00A9FF 004152 001019 4C88FF 0055FF 001D59 000819 4C4CFF 0000FF 000059 000019 874CFF 5400FF 190064 0F0030 FF4CFF FF00FF 590059 190019 FF4C87 FF0054 59001D 220013 FF1500 993500 795100 436400 033900 005735 00547F 0000FF 00454F 2500CC 7F7F7F 202020 FF0000 BDFF2D AFED06 64FF09 108B00 00FF87 00A9FF 002AFF 3F00FF 7A00FF B21A7D 402100 FF4A00 88E106 72FF15 00FF00 3BFF26 59FF71 38FFCC 5B8AFF 3151C6 877FE9 D31DFF FF005D FF7F00 B9B000 90FF00 835D07 392B00 144C10 0D5038 15152A 16205A 693C1C A8000A DE513D D86A1C FFE126 9EE12F 67B50F 1E1E30 DCFF6B 80FFBD 9A99FF 8E66FF 404040 757575 E0FFFF A00000 350000 1AD000 074200 B9B000 3F3100 B35F00 4B1502'.split(' ').map(h => '#' + h.toLowerCase());
-const LP_PAL = [[0, 0, 0, 0], [1, 28, 28, 28], [2, 124, 124, 124], [3, 255, 255, 255], [4, 255, 76, 76], [5, 255, 0, 0],
-  [6, 89, 0, 0], [9, 255, 84, 0], [8, 255, 189, 108], [12, 255, 255, 76], [13, 255, 255, 0], [14, 89, 89, 0], [15, 25, 25, 0],
-  [21, 0, 255, 0], [22, 0, 89, 0], [37, 0, 169, 255], [41, 76, 136, 255], [45, 0, 0, 255], [46, 0, 0, 89], [47, 0, 0, 25],
-  [49, 135, 76, 255], [52, 255, 76, 255], [53, 255, 0, 255], [54, 89, 0, 89], [55, 25, 0, 25], [56, 255, 76, 135], [57, 255, 0, 84], [58, 89, 0, 29]];
 function lpNearest(el) {
   const cs = getComputedStyle(el);
   if (cs.visibility === 'hidden' || +cs.opacity < .3) return 0;
@@ -4324,7 +4346,12 @@ function currentTokens() {
     tint: (() => { const e = document.createElement('i'); e.style.color = 'var(--roundtint, transparent)'; edProbeBox.append(e); const c = getComputedStyle(e).color; e.remove(); return rgbaOf(c); })() };
   const dim32 = c => [c[0] * .32, c[1] * .32, c[2] * .32, 1].map((v, i) => i < 3 ? Math.round(v) : v);
   look.playOff = dim32(look.success); look.recOff = dim32(look.warning);
-  const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')), tint: 0 };
+  look.keysB = look.idleB; look.side = probe('btn fn'); look.sideOn = probe('btn fn', 'aria-pressed');
+  const colOf = css => { const e = document.createElement('i'); e.style.color = css; edProbeBox.append(e); const c = getComputedStyle(e).color; e.remove(); return rgbaOf(c); };
+  Object.keys(TOKEN_BASE).forEach(k => { if (k !== 'keysB') look[k] = theme[k] && theme[k][0] ? colOf(theme[k][0]) : look[TOKEN_BASE[k]]; });
+  const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')),
+    keysB: led('keyD'), side: led('fn'), sideOn: led('fnOn') };
+  Object.keys(TOKEN_BASE).forEach(k => { if (k !== 'keysB') leds[k] = led(k); });
   return Object.fromEntries(TOKENS.map(([k]) => [k, [cssOf(toHex(look[k]), look[k][3]), leds[k]]]));
 }
 // first edit: a Custom theme made of the current seven colours
@@ -4348,8 +4375,9 @@ function normHex(v) {
 const edDefaults = () => (prefs.customTheme && prefs.customTheme.base) || MONO_TOKENS;
 const RESET_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/></svg>';
 function edResetToken(tk) {
-  const def = edDefaults()[tk]; if (!def || prefs.theme !== 'custom') return;
-  prefs.customTheme.tokens[tk] = [...def];
+  if (prefs.theme !== 'custom') return;
+  const def = edDefaults()[tk];
+  if (def) prefs.customTheme.tokens[tk] = [...def]; else delete prefs.customTheme.tokens[tk]; // follows its base colour again
   THEMES.custom = tokenTheme(prefs.customTheme.name, prefs.customTheme.tokens); savePrefs(); applyTheme('custom'); edRender();
 }
 function edRender() {
@@ -4361,7 +4389,8 @@ function edRender() {
   $io('ioEdReset').disabled = prefs.theme !== 'custom'; // only your own edits can be reset
   const tokens = currentTokens();
   $io('ioEdList').replaceChildren(...TOKENS.map(([tk, label]) => {
-    const c = rgbaOf((() => { const e = document.createElement('i'); e.style.color = tokens[tk][0]; edProbeBox.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })());
+    const tv = tokOf(tokens, tk);
+    const c = rgbaOf((() => { const e = document.createElement('i'); e.style.color = tv[0]; edProbeBox.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })());
     const row = document.createElement('div'); row.className = `edrow${pal ? ' pal' : ''}`;
     const name = document.createElement('span'); name.textContent = label; name.title = tk;
     // the swatch opens the Launchpad palette (RGB\u2026 in it opens the system colour picker)
@@ -4391,19 +4420,22 @@ function edRender() {
     sw.addEventListener('click', e => {
       e.stopPropagation();
       if (!pal) { try { pick.showPicker(); } catch (_) { pick.click(); } return; } // RGB mode: the system colour picker
-      openPalette(sw, tokens[tk][1], i => { hx.value = LP_PAL_FULL[i]; pick.value = LP_PAL_FULL[i]; commit(i); led.textContent = i; });
+      openPalette(sw, tv[1], i => { hx.value = LP_PAL_FULL[i]; pick.value = LP_PAL_FULL[i]; if (!OVERLAY_TOKENS.has(tk)) op.value = 100; commit(i); led.textContent = i; }); // palette colours are solid
     });
-    const led = document.createElement('span'); led.className = 'led'; led.textContent = tokens[tk][1] || 0; // palette mode: the LED colour number
+    const led = document.createElement('span'); led.className = 'led'; led.textContent = tv[1] || 0; // palette mode: the LED colour number
     op.addEventListener('input', () => { commit(); scrubFill(op); }); show();
     scrubbable(op); scrubFill(op);
     const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'rs'; rs.innerHTML = RESET_ICON;
     rs.title = rs.ariaLabel = `Reset ${label} to its default`;
     const def = edDefaults()[tk];
-    rs.disabled = prefs.theme !== 'custom' || !def || JSON.stringify(def[0]) === JSON.stringify(tokens[tk][0]);
+    rs.disabled = prefs.theme !== 'custom' || (def ? JSON.stringify(def[0]) === JSON.stringify(tv[0]) : !prefs.customTheme.tokens[tk]);
     rs.addEventListener('click', () => edResetToken(tk));
     if (pal) row.append(name, sw, led, rs); else row.append(name, sw, hx, op, rs);
-    return row;
-  }));
+    if (tk !== TOKEN_DIVIDER) return row;
+    const frag = document.createDocumentFragment(), hr = document.createElement('hr'); hr.className = 'eddiv';
+    const note = document.createElement('p'); note.className = 'note'; note.textContent = 'These follow a colour above until you change them (\u21ba makes one follow again).';
+    frag.append(row, hr, note); return frag;
+  }), Object.assign(document.createElement('hr'), { className: 'eddiv' }));
 }
 // Launchpad palette popover: 128 colours as on the hardware; RGB\u2026 switches to the system colour picker
 let palPop = null;
