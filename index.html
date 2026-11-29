@@ -417,7 +417,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.38'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.39'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -938,7 +938,7 @@ const PREFS_KEY = 'groovebox-prefs';
 PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-song template' };
 PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New songs use the built-in setup again' };
 PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND sliders (attack, decay, filters, gain, volume, glide) when picking another sound' };
-PREFS[63] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
+PREFS[55] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
 const prefs = { flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
 if (prefs.smoothAmt !== undefined) { // older on/off + amount settings
@@ -2200,17 +2200,35 @@ function keysNote(r, c) {
 // transpose applies only while the KEYS page is showing
 const keysTranspose = () => (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage ? S.transpose : 0);
 
+// Vertical faders: the bottom pad = 0, the top pad = the highest level. LP MINI hides the top pad row, so its faders
+// spread the same range over the pads it shows (both ends stay reachable, e.g. DECAY's HOLD). -1 = not a fader pad.
+function fadeLvl(r, bottom = 7, max = 7) {
+  const top = isMini() ? 1 : 0;
+  if (r < top || r > bottom) return -1;
+  return Math.round((bottom - r) * max / (bottom - top));
+}
+// the pad row that shows a value (for markers such as the XY point)
+function fadeRow(v, bottom = 7, max = 7) {
+  let best = bottom, bd = Infinity;
+  for (let r = isMini() ? 1 : 0; r <= bottom; r++) { const d = Math.abs(fadeLvl(r, bottom, max) - v); if (d < bd) { bd = d; best = r; } }
+  return best;
+}
+// click sounds: a column on the right (LP MINI: two columns of four, rows 5\u20138)
+const clickIdx = (r, c) => isMini() ? (c === 6 && r >= 4 ? r - 4 : c === 7 && r >= 4 ? r : -1) : c === 7 ? r : -1;
 // Click settings: sliders VEL and SWING (8 levels) on the left, click sounds as a column on the right
 function settingsDesc(r, c) {
-  if (c === 7) return { label: CLICKS[r], tone: S.clickSnd === r ? 'sel' : 'white' };
-  if (c > 1) return { tone: 'off' };
+  const ci = clickIdx(r, c);
+  if (ci >= 0) return { label: CLICKS[ci], tone: S.clickSnd === ci ? 'sel' : 'white' };
+  if (c > 1 || fadeLvl(r) < 0) return { tone: 'off' };
   const v = c === 0 ? S.clickVel : S.swing;
-  return { label: r === 7 ? (c === 0 ? 'VEL' : 'SWING') : '', tone: 7 - r <= v ? 'sel' : 'white' };
+  return { label: r === 7 ? (c === 0 ? 'VEL' : 'SWING') : '', tone: fadeLvl(r) <= v ? 'sel' : 'white' };
 }
 function settingsDown(r, c) {
-  if (c === 7) { S.clickSnd = r; playClick(AC.currentTime, true); say(`Click sound · ${CLICKS[r].replace('\n', ' ')}`); }
-  else if (c === 0) { S.clickVel = 7 - r; playClick(AC.currentTime, true); say(`Click velocity ${S.clickVel + 1}/8`); }
-  else { S.swing = 7 - r; say(`Swing ${swingPct()}%`); }
+  const ci = clickIdx(r, c);
+  if (ci >= 0) { S.clickSnd = ci; playClick(AC.currentTime, true); say(`Click sound · ${CLICKS[ci].replace('\n', ' ')}`); }
+  else if (c > 1 || fadeLvl(r) < 0) return;
+  else if (c === 0) { S.clickVel = fadeLvl(r); playClick(AC.currentTime, true); say(`Click velocity ${S.clickVel + 1}/8`); }
+  else { S.swing = fadeLvl(r); say(`Swing ${swingPct()}%`); }
 }
 // FX rows follow the signal chain from the bottom up: dynamics / drive on the bottom row, then filter,
 // modulation, and DELAY / REVERB on top — the order the effects are wired in (FX_ORDER). Top row: XY shortcuts.
@@ -2218,8 +2236,9 @@ const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
 const TPL_KEY = 'groovebox-template';
 function songTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden)
 function prefsDesc(r, c) {
-  const p = PREFS[r * 8 + c];
+  const p = prefAt(r, c);
   if (!p) return { tone: 'off' };
   if (p.action) { // one-shot actions (a pressed pad flashes)
     const has = !!songTemplate();
@@ -2231,7 +2250,7 @@ function prefsDesc(r, c) {
   return { label: p.label, tone: prefs[p.key] ? 'sel' : 'white' };
 }
 function prefsDown(r, c) {
-  const p = PREFS[r * 8 + c];
+  const p = prefAt(r, c);
   if (!p) return;
   if (p.action === 'tplSave') {
     const t = projectState();
@@ -2837,13 +2856,13 @@ function glideFrame(now) {
 requestAnimationFrame(glideFrame);
 function xyDesc(r, c) {
   const tr = S.tracks[curTrack], xy = xyOf(tr);
-  const col = tr.fxP[xy.x.fx][xy.x.i], row = 7 - tr.fxP[xy.y.fx][xy.y.i];
+  const yv = tr.fxP[xy.y.fx][xy.y.i], col = tr.fxP[xy.x.fx][xy.x.i], row = fadeRow(yv);
   // axis names on the edges: X along the bottom-right corner, Y at the top-left corner
   const axis = r === 7 && c === 7 ? `${xyName(xy.x)} →\nX ${FX[xy.x.fx].n}`
-             : r === 0 && c === 0 ? `↑ ${xyName(xy.y)}\nY ${FX[xy.y.fx].n}` : '';
+             : r === (isMini() ? 1 : 0) && c === 0 ? `↑ ${xyName(xy.y)}\nY ${FX[xy.y.fx].n}` : '';
   // the point = white; its row and column (target axes) use the kaoss-pad button colour
   const tone = r === row && c === col ? 'sel' : (r === row || c === col ? 'xy' : 'empty');
-  const value = r === row && c === col ? `${col + 1}·${8 - row}` : '';
+  const value = r === row && c === col ? `${col + 1}·${yv + 1}` : '';
   return { label: [axis, value].filter(Boolean).join('\n'), tone };
 }
 // blink phase for anything that is both selected and has a state of its own (edited effect, selected step,
@@ -2984,8 +3003,8 @@ function padDesc(r, c) {
         const own = tr.kit[pc];
         return { label: own ? PRESETS[own.preset].n : NAMES[pc], tone: pc === tr.kitSel ? blinkTone(r === 6 ? 'dark' : 'keywhite') : (r === 6 ? 'dark' : 'keywhite') }; // picked note blinks
       }
-      const L = soundFor(tr, tr.kitSel).L, lvl = 7 - r, li = SND_COLS[c];
-      if (li === undefined) return { tone: 'off' };
+      const L = soundFor(tr, tr.kitSel).L, lvl = fadeLvl(r), li = SND_COLS[c];
+      if (li === undefined || lvl < 0) return { tone: 'off' };
       const dot = activeAuto(curTrack).some(a => a.k === 'sp' && a.i === li) ? ' •' : '';
       const val = v => li === 8 && v === 7 ? 'HOLD' : (li === 9 || li === 10 || li === 11) && v === 0 ? 'OFF' : li === 11 ? `${Math.round(MAP.glide(v) * 1000)}ms` : li === 10 ? (MAP.hp(v) >= 1000 ? `${MAP.hp(v) / 1000}k` : `${MAP.hp(v)}`) : sliderPct(v);
       // every pad shows the value it sets; the name sits on the bottom (lowest) pad
@@ -3022,7 +3041,8 @@ function padDesc(r, c) {
       }
       const p = FX[tr.fxFocus].p, P = tr.fxP[tr.fxFocus];
       if (c >= p.length) return { tone: 'off' };
-      const lvl = 7 - r;
+      const lvl = fadeLvl(r);
+      if (lvl < 0) return { tone: 'off' };
       const dot = activeAuto(curTrack).some(a => a.k === 'p' && a.fx === tr.fxFocus && a.i === c) ? ' •' : '';
       const sy = syncOf(tr.fxFocus, c); // time sliders show note lengths (1/16, 1/8 …), the others a percentage
       const val = v => sy ? noteLab(sy[v]) : sliderPct(v);
@@ -3035,7 +3055,9 @@ function padDesc(r, c) {
       // the value sits on the fader's top lit cell
       const dot = activeAuto(c).some(a => a.k === 'vol') ? ' •' : '';
       // faders of silent tracks are dimmed: not soloed while anything is soloed, otherwise muted
-      return { label: r === 5 ? `VOL${dot}\n${Math.round(VOL[0] * 100)}` : `${Math.round(VOL[5 - r] * 100)}`, tone: 5 - r <= t.vol ? 'sel' : 'white', faded: anySoloed() ? !t.solo : t.mute };
+      const lv = fadeLvl(r, 5, 5);
+      if (lv < 0) return { tone: 'off' };
+      return { label: r === 5 ? `VOL${dot}\n${Math.round(VOL[0] * 100)}` : `${Math.round(VOL[lv] * 100)}`, tone: lv <= t.vol ? 'sel' : 'white', faded: anySoloed() ? !t.solo : t.mute };
     }
     case 2: { // CLIP/SEQ
       if (!page2 || r < 2) { // step edit and loop edit preview clip slots 1–2
@@ -3191,12 +3213,13 @@ function padDown(r, c) {
         }
       } else {
         const li = SND_COLS[c];
-        if (li === undefined) break;
+        if (li === undefined || fadeLvl(r) < 0) break;
         commit();
         const snd = tr.split ? (tr.kit[tr.kitSel] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
-        snd.L[li] = 7 - r;
-        recordAuto(curTrack, { k: 'sp', i: li, v: 7 - r, pc: tr.split ? tr.kitSel : -1 });
-        say(`${tr.split ? NAMES[tr.kitSel] + ' · ' : ''}${SND_PARAMS[li].replace('-\n', '').replace('\n', ' ')} ${li === 8 && r === 0 ? 'HOLD' : (li === 9 || li === 10 || li === 11) && r === 7 ? 'OFF' : li === 11 ? `${Math.round(MAP.glide(7 - r) * 1000)} ms` : li === 10 ? `${MAP.hp(7 - r)} Hz` : `${8 - r}/8`}`); // sliders only change the sound, no preview note
+        const v = fadeLvl(r);
+        snd.L[li] = v;
+        recordAuto(curTrack, { k: 'sp', i: li, v, pc: tr.split ? tr.kitSel : -1 });
+        say(`${tr.split ? NAMES[tr.kitSel] + ' · ' : ''}${SND_PARAMS[li].replace('-\n', '').replace('\n', ' ')} ${li === 8 && v === 7 ? 'HOLD' : (li === 9 || li === 10 || li === 11) && v === 0 ? 'OFF' : li === 11 ? `${Math.round(MAP.glide(v) * 1000)} ms` : li === 10 ? `${MAP.hp(v)} Hz` : `${v + 1}/8`}`); // sliders only change the sound, no preview note
       }
       break;
     }
@@ -3244,8 +3267,9 @@ function padDown(r, c) {
       } else if (xyPad) {
         const xy = xyOf(tr);
         setFxParam(curTrack, xy.x.fx, xy.x.i, c, true);
-        setFxParam(curTrack, xy.y.fx, xy.y.i, 7 - r, true);
-        say(`X ${xyName(xy.x)} ${c + 1}/8 · Y ${xyName(xy.y)} ${8 - r}/8`);
+        const yv = Math.max(0, fadeLvl(r));
+        setFxParam(curTrack, xy.y.fx, xy.y.i, yv, true);
+        say(`X ${xyName(xy.x)} ${c + 1}/8 · Y ${xyName(xy.y)} ${yv + 1}/8`);
       } else if (xyPick && c < FX[tr.fxFocus].p.length) { // X/Y held + tap a slider column = assign it
         const xy = tr.xy = xyOf(tr);
         xy[xyPick.axis] = { fx: tr.fxFocus, i: c };
@@ -3283,13 +3307,14 @@ function padDown(r, c) {
         }
       } else {
         commit();
-        const fx = tr.fxFocus;
-        tr.fxP[fx][c] = 7 - r;
+        const fx = tr.fxFocus, v = fadeLvl(r);
+        if (v < 0) break;
+        tr.fxP[fx][c] = v;
         const item = bus[curTrack].chain.find(x => x.type === fx);
         if (item) item.fx.set(tr.fxP[fx]);
-        recordAuto(curTrack, { k: 'p', fx, i: c, v: 7 - r });
+        recordAuto(curTrack, { k: 'p', fx, i: c, v });
         const sy = syncOf(fx, c);
-        say(`${FX[fx].n} · ${FX[fx].p[c]} ${sy ? noteLab(sy[7 - r]) : sliderPct(7 - r)}`);
+        say(`${FX[fx].n} · ${FX[fx].p[c]} ${sy ? noteLab(sy[v]) : sliderPct(v)}`);
       }
       break;
     }
@@ -3298,7 +3323,8 @@ function padDown(r, c) {
       if (r === 6) { t.mute = !t.mute; say(`${name} ${t.mute ? 'muted' : 'unmuted'}${anySoloed() ? ' · takes effect when solo is off' : ''}`); }
       else if (r === 7) { t.solo = !t.solo; say(`${name} solo ${t.solo ? 'on' : 'off'}`); }
       else if (mods.clear) { clearAuto(c, a => a.k === 'vol', 'Volume'); break; }
-      else { commit(); t.vol = 5 - r; recordAuto(c, { k: 'vol', v: t.vol }); say(`${name} volume ${volPct(t)}%`); }
+      else if (fadeLvl(r, 5, 5) < 0) break;
+      else { commit(); t.vol = fadeLvl(r, 5, 5); recordAuto(c, { k: 'vol', v: t.vol }); say(`${name} volume ${volPct(t)}%`); }
       applyMix();
       break;
     }
@@ -3431,7 +3457,7 @@ function slideOK(r, c) {
 function onState(r, c) {
   if (projPage || settings) return null;
   if (mods.dup || clipboard) return null; // DUP: every pad a swipe touches gets pasted
-  if (appSettings) { const p = PREFS[r * 8 + c]; return p ? (p.value !== undefined ? prefs[p.key] === p.value : !!prefs[p.key]) : null; }
+  if (appSettings) { const p = prefAt(r, c); return p ? (p.value !== undefined ? prefs[p.key] === p.value : !!prefs[p.key]) : null; }
   if (midiPage) {
     if (midiOutPage) { const t = S.tracks[c], v = arpRow(r); return v === 'latch' ? !!t.latch : v === 0 ? !t.arp : t.arp === v; }
     const v = midiValueAt(r), t = S.tracks[c];
