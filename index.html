@@ -318,6 +318,7 @@
   .btn.fn.rec[aria-pressed="true"] { background: var(--rec); color: var(--rec-ink); }
   .btn.fn.ok[aria-pressed="true"] { background: var(--success); color: var(--success-ink); }
   .btn.fn.dupkey[aria-pressed="true"] { background: var(--copied); color: var(--copied-ink); }
+  .grid .btn.btn.fn.actc.actc:not([aria-pressed="true"]):not(.down):not(.beat):not(.hit) { background: var(--actbg); color: var(--actink); background-image: none; }
   .btn.fn.warn[aria-pressed="true"] { background: var(--warning, var(--rec)); color: var(--warning-ink, var(--rec-ink)); }
   .btn.fn.bright[aria-pressed="true"] { background: var(--mode-bright); color: var(--mode-bright-ink); }
   .btn.fn.recplay.recplay { background: var(--rec-dim); color: var(--rec-dim-ink); } /* recording wins over the green PLAY */
@@ -425,7 +426,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.58';
+const APP_VERSION = 'v2.59';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2206,7 +2207,7 @@ for (let r = 0; r < 10; r++) {
         fnKeys.SET2 = b;
         toggleKey(b, openSettings);
       }
-      else if (label === 'UNDO') holdKey(b, undo, redo); // hold = REDO (LP MINI has no REDO button)
+      else if (label === 'UNDO') { fnKeys.UNDO = b; holdKey(b, undo, redo); } // hold = REDO (LP MINI has no REDO button)
       else if (label === 'REDO') momentaryKey(b, redo);
       else if (label === '←') momentaryKey(b, () => shiftOct(-1));
       else if (label === '→') momentaryKey(b, () => shiftOct(1));
@@ -4063,9 +4064,9 @@ function toggleMiniView(which) {
   releaseAll(); applyLayout(); render();
   say(`View \u00b7 ${miniView.up ? 'top 7 rows' : 'bottom 7 rows'}`);
 }
-// LP MINI: no left column. The top row is SONGS, SAVE, DUP, CLEAR, SETTINGS, UNDO (hold = REDO), then the two
+// LP MINI: no left column. The top row is SONGS, SAVE, DUP, CLEAR, UNDO (hold = REDO), SETTINGS, then the two
 // right-hand buttons; the arrows and REDO are gone. Pads: all 8 columns, the bottom 7 of the 8 rows; tracks 1\u20138 on the bottom row.
-const MINI_TOP = { '-1,1': 1, '-1,2': 2, '-1,3': 3, '-1,4': 4, '-1,8': 5, '4,0': 6, '6,0': 7, '7,0': 8 }; // SETTINGS in spot 5, UNDO in 6 // "column,row" \u2192 top-row spot
+const MINI_TOP = { '-1,1': 1, '-1,2': 2, '-1,3': 3, '-1,4': 4, '4,0': 5, '-1,8': 6, '6,0': 7, '7,0': 8 }; // UNDO in spot 5, SETTINGS in 6 // "column,row" \u2192 top-row spot
 function placeOf(r, c) {
   if (prefs.layout !== 'mini') return [r + 1, c + 2];
   if (r === 0 && c === 8) return [1, 9];                         // settings gear (with the version under it)
@@ -4096,7 +4097,7 @@ function applyLayout() {
     b.setAttribute('aria-pressed', String(prefs.layout === 'mini' && miniView[k]));
   });
   // swapped spots: PLAY/STOP \u2194 TAP TEMPO and REC \u2194 CLICK (PLAY and REC sit in the right column, TAP and CLICK in the top row)
-  [[fnKeys.PLAY, fnKeys.TAP], [fnKeys.REC, fnKeys.CLICK]].forEach(([a, b]) => {
+  [[fnKeys.PLAY, fnKeys.TAP], [fnKeys.REC, fnKeys.CLICK], [fnKeys.MIDI, modeButtons[0]]].forEach(([a, b]) => { // (and MIDI ↔ FX)
     if (!a || !b) return;
     [a.style.gridRow, b.style.gridRow] = [b.style.gridRow, a.style.gridRow];
     [a.style.gridColumn, b.style.gridColumn] = [b.style.gridColumn, a.style.gridColumn];
@@ -4350,14 +4351,19 @@ const TOKENS = [
   ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'],
   // flashing states (a heading above the first)
   ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'],
+  // the LP MINI top row, one colour per action (off state; each follows Side buttons until set)
+  ['actSongs', 'SONGS'], ['actSave', 'SAVE'], ['actDup', 'DUP'], ['actClear', 'CLEAR'], ['actUndo', 'UNDO'], ['actSettings', 'SETTINGS'], ['actClick', 'CLICK'], ['actTap', 'TAP TEMPO'],
 ];
-const TOKEN_SECTIONS = { copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
+const ACT_TOKENS = { actSongs: () => fnKeys.LOAD, actSave: () => fnKeys.SAVE, actDup: () => fnKeys.DUP, actClear: () => fnKeys.CLEAR,
+  actUndo: () => fnKeys.UNDO, actSettings: () => fnKeys.SET2, actClick: () => fnKeys.CLICK, actTap: () => fnKeys.TAP };
+const TOKEN_SECTIONS = { actSongs: ['LP Mini top row', 'Each action button\u2019s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'], copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
 const TOKEN_DIVIDER = 'column'; // a line after this one
 const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
 const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
-  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', recDim: 'idleB' };
+  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', recDim: 'idleB',
+  actSongs: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
 const TOKEN_DEFAULT = { copied: ['#ffe14a', 13] }; // own colour until set: DUP yellow
 const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || TOKEN_DEFAULT[k] || ['#000000', 0];
 const OVERLAY_TOKENS = new Set(['played', 'playhead', 'column']); // laid over other colours: they keep their opacity
@@ -4474,7 +4480,18 @@ function applyTheme(id) {
     });
   });
   Object.entries(theme.vars || {}).forEach(([v, val]) => { st.setProperty(v, val); themeVars.add(v); }); // overlays etc.
+  actColors();
   lpLeds.clear(); // repaint the Launchpad
+}
+// LP MINI top-row action colours (only those you set; the rest keep the side-button colour)
+function actColors() {
+  Object.entries(ACT_TOKENS).forEach(([k, get]) => {
+    const b = get(); if (!b) return;
+    const v = theme.tokens && theme.tokens[k];
+    b.classList.toggle('actc', !!v); b._act = v ? v[1] : null;
+    if (v) { b.style.setProperty('--actbg', v[0]); b.style.setProperty('--actink', inkFor(v[0])); }
+    else { b.style.removeProperty('--actbg'); b.style.removeProperty('--actink'); }
+  });
 }
 const ROLE_FALLBACK = { tab: 'keyD', tabOn: 'sel', keyW: 'keyL', kit: 'keyL', xy: 'pad', step: 'pad', stepon: 'keyD', playhead: 'sel', warning: 'rec', clipempty: 'empty', clipoff: 'keyD' }; // stepout has none: off // roles a theme may leave out
 const led = role => (theme[role] || SHARED_ROLES[role] || theme[ROLE_FALLBACK[role]] || [, 0])[1];
@@ -4526,6 +4543,7 @@ function lpColor(el) {
   if (cl.contains('ok') && on) return led('success');
   if (cl.contains('playkey')) return theme.playOff ? led('playOff') : ledDimHue(led('success')); // PLAY stopped: dim green
   if (cl.contains('rec')) return theme.recOff ? led('recOff') : ledDimHue(led('rec'));          // REC off: dim red
+  if (cl.contains('actc') && !on && !cl.contains('down') && !cl.contains('beat') && !cl.contains('hit') && el._act != null) return el._act; // LP MINI top row: its own colour
   // the button's state (by meaning, not by its pixels, so short flashes like the TAP beat always show)
   const role = cl.contains('down') ? 'press' : on ? (cl.contains('bright') ? 'bright' : 'fnOn')
     : cl.contains('beat') || cl.contains('hit') ? 'fnDown' : cl.contains('settings') ? 'bright' : 'fn';
@@ -4708,7 +4726,7 @@ function currentTokens() {
   const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')),
     keysB: led('keyD'), side: led('fn'), sideOn: led('fnOn') };
   Object.keys(TOKEN_BASE).concat(Object.keys(TOKEN_DEFAULT)).forEach(k => { if (k !== 'keysB') leds[k] = led(k); });
-  return Object.fromEntries(TOKENS.map(([k]) => [k, [cssOf(toHex(look[k]), look[k][3]), leds[k]]]));
+  return Object.fromEntries(TOKENS.filter(([k]) => !ACT_TOKENS[k]).map(([k]) => [k, [cssOf(toHex(look[k]), look[k][3]), leds[k]]]));
 }
 // first edit: a Custom theme made of the current seven colours
 function ensureCustom() {
