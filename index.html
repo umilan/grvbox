@@ -423,7 +423,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.51';
+const APP_VERSION = 'v2.52';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -580,17 +580,17 @@ const PRESETS = [
 ];
 const pName = i => PRESETS[i].n.replace('\n', ' ');
 const PI = name => { const i = PRESETS.findIndex(p => p.n.replace('\n', ' ') === name); if (i < 0) throw new Error('preset ' + name); return i; };
-// SND page tabs (top row): KITS (and audio loops), then sounds by kind
-const SND_TAB_NAMES = ['KITS', 'BASS', 'SYNTH', 'PADS', 'REAL', 'KICKS', 'SNARES', 'FX'];
+// SND page tabs (top row): KITS, sounds by kind, LOOPS (your audio loops) last
+const SND_TAB_NAMES = ['KITS', 'BASS', 'SYNTH', 'PADS', 'REAL', 'HITS', 'FX', 'LOOPS'];
 const SND_TABS = [null, ...[
   ['SUB', 'DEEP SUB', 'ACID', '303', 'REESE', 'PLUCK BASS', 'FM BASS', 'DIST BASS', 'SQR BASS', 'MOOG', 'DUB', 'GROWL', 'FUNK', 'FAT SAW', 'ROUND', 'PICK', 'WARM BASS', 'DIRTY'],
   ['LEAD', 'SUPER SAW', 'SQR LEAD', 'ACID LEAD', 'PLUCK', 'TRANCE PLUCK', 'STAB', 'RAVE STAB', 'HOOVER', 'SWEEP', 'CHIP', 'BLIP', 'WHISTLE', 'ZAP LEAD', 'BUZZ'],
   ['PAD', 'WARM PAD', 'STRING PAD', 'SOFT PAD', 'DARK PAD', 'GLASS', 'CHOIR', 'AIR', 'SWELL', 'DRONE'],
   ['PIANO', 'E-PIANO', 'KEYS', 'ORGAN', 'CLAV', 'BELL', 'VIBES', 'MARIMBA', 'KALIMBA', 'MUSIC BOX', 'GUITAR', 'HARP', 'STRINGS', 'CELLO', 'FLUTE', 'BRASS', 'SAX'],
-  ['KICK', '808 KICK', '909 KICK', 'HARD KICK', 'SOFT KICK', 'SUB KICK', 'CLICK KICK', 'DIST KICK', 'LOFI KICK', 'BOOM'],
-  ['SNARE', '808 SNARE', '909 SNARE', 'TIGHT SNARE', 'FAT SNARE', 'NOISE SNARE', 'LOFI SNARE', 'CLAP', 'CLAP 2', 'SNAP', 'RIM'],
+  ['KICK', '808 KICK', '909 KICK', 'HARD KICK', 'SOFT KICK', 'SUB KICK', 'CLICK KICK', 'DIST KICK', 'LOFI KICK', 'BOOM', // HITS: kicks, then snares & claps
+    'SNARE', '808 SNARE', '909 SNARE', 'TIGHT SNARE', 'FAT SNARE', 'NOISE SNARE', 'LOFI SNARE', 'CLAP', 'CLAP 2', 'SNAP', 'RIM'],
   ['HAT', 'OPEN HAT', 'SHAKER', 'TAMB', 'RIDE', 'CRASH', 'COW BELL', 'TOM', 'CONGA', 'BONGO', 'CLAVES', 'WOOD', 'METAL', 'LASER', 'ZAP', 'NOISE HIT', 'RISER'],
-].map(list => list.map(PI))];
+].map(list => list.map(PI)), null]; // last tab: LOOPS
 
 // One-octave drum kits (INST/SND row 4): each kit gives every note C…B its own drum sound.
 // Layout: C kick · C# rim · D snare · D# clap · E snare 2 · F low tom · F# hat · G mid tom ·
@@ -2115,7 +2115,8 @@ let sndTab = null; // null = the tab of the current sound
 function curSndTab() {
   if (sndTab !== null) return sndTab;
   const tr = S.tracks[curTrack];
-  if (tr.loop >= 0 || (tr.split && tr.kitName)) return 0;
+  if (tr.loop >= 0) return 7; // LOOPS
+  if (tr.split && tr.kitName) return 0;
   const p = soundFor(tr, tr.kitSel).preset, t = SND_TABS.findIndex(x => x && x.includes(p));
   return t < 0 ? 1 : t;
 }
@@ -2125,12 +2126,8 @@ function sndSlot(r, c) {
   const r0 = tabRow + 1, last = mini && isLoopTrack(tr) ? 4 : 5;
   if (r < r0 || r > last || c >= cols) return null;
   const t = curSndTab(), k = (r - r0) * cols + c;
-  if (t === 0) {
-    const loopRow = mini ? 4 : 5;
-    if (r === loopRow) return { kind: 'loop', slot: c };
-    if (r > loopRow) return null;
-    return k < KITS.length ? { kind: 'kit', k } : { kind: 'none' };
-  }
+  if (t === 0) return k < KITS.length ? { kind: 'kit', k } : { kind: 'none' };
+  if (t === 7) return k < 8 ? { kind: 'loop', slot: k } : { kind: 'none' }; // your audio loops: record / drop a file
   return k < SND_TABS[t].length ? { kind: 'preset', i: SND_TABS[t][k] } : { kind: 'none' };
 }
 const isAllPad = (r, c) => r === 7 && c === 7;
