@@ -192,6 +192,8 @@
   .io .edrow .sw { cursor: pointer; }
   .io .edrow .sw i { position: absolute; inset: 0; pointer-events: none; }
   .io .edrow .sw { padding: 0; }
+  .io .edrow input.tokon { margin: 0 6px 0 0; vertical-align: -2px; }
+  .io .edrow.tokoff .sw, .io .edrow.tokoff .led, .io .edrow.tokoff input:not(.tokon) { opacity: .3; }
   .io hr.eddiv { border: 0; border-top: 1px solid #3a3a3a; margin: 12px 0 8px; }
   .io .edrow.pal { grid-template-columns: 1fr 22px 82px 24px; }
   .io .edrow .led { font: 13px/1 ui-monospace, monospace; color: var(--screen-dim); }
@@ -418,7 +420,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.44'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.45'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1023,6 +1025,7 @@ function clipPadFor(ti) {
 }
 // KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
 function flashNote(ti, note, t) {
+  if (tokOff('played')) return; // theme: played-note colour switched off
   if (lpView && inLpView) return; // SPLIT VIEWS: note flashes follow the screen's page only
   const own = ti === curTrack;
   if (own ? !prefs.keyFlash : !prefs.otherNotes) return;
@@ -2678,7 +2681,7 @@ function loopEditDesc(tr, r, c) {
     const on = cl && cl.notes.some(n => n.s === s);
     const auto = cl && (cl.auto || []).some(a => a.s === s);
     const lab = `${s + 1}${auto ? ' \u2022' : ''}`;
-    const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % len === s ? 'playhead' : on ? 'stepon' : 'step';
+    const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % len === s && !tokOff('playhead') ? 'playhead' : on ? 'stepon' : 'step';
     return { label: lab, tone: tr.sel === s ? blinkTone(state) : state }; // selected step blinks
   }
   // faders like MIX / FX: lit up to the chosen value; the first pad carries the name
@@ -3090,7 +3093,7 @@ function padDesc(r, c) {
         const notes = cl ? cl.notes.filter(n => n.s === s) : [];
         const auto = cl && (cl.auto || []).some(a => a.s === s); // • = FX automation on this step
         const lab = (notes.length ? noteName(notes[0].n) + (notes.length > 1 ? '+' : '') : `${s + 1}`) + (auto ? ' •' : ''); // step numbers run through the whole clip (1 … 32)
-        const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s ? 'playhead' : notes.length || auto ? 'stepon' : 'step';
+        const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s && !tokOff('playhead') ? 'playhead' : notes.length || auto ? 'stepon' : 'step';
         if (clipboard && clipboard.kind === 'step' && clipboard.from[0] === curTrack && clipboard.from[1] === tr.active && clipboard.from[2] === s)
           return { label: lab, tone: selBlink ? 'copied' : state }; // the copied step blinks green
         return { label: lab, tone: tr.sel === s ? blinkTone(state) : state }; // selected step blinks
@@ -3698,9 +3701,10 @@ function renderPads() {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const b = pads[r][c], d = padDesc(r, c);
     TONES.forEach(t => b.classList.remove(t));
-    if (d.tone !== 'white') b.classList.add(d.tone);
+    const tone = d.tone === 'emptycur' && tokOff('column') ? 'empty' : d.tone; // theme: track column colour switched off
+    if (tone !== 'white') b.classList.add(tone);
     b.classList.toggle('faded', !!d.faded);
-    b.classList.toggle('colhl', !!d.hl);
+    b.classList.toggle('colhl', !!d.hl && !tokOff('column'));
     if (b.textContent !== (d.label || '')) b.textContent = d.label || '';
     const inactive = d.tone === 'off' || d.tone === 'gap';
     b.tabIndex = inactive ? -1 : 0;
@@ -4108,13 +4112,17 @@ const LP_PAL = [[0, 0, 0, 0], [1, 28, 28, 28], [2, 124, 124, 124], [3, 255, 255,
   [49, 135, 76, 255], [52, 255, 76, 255], [53, 255, 0, 255], [54, 89, 0, 89], [55, 25, 0, 25], [56, 255, 76, 135], [57, 255, 0, 84], [58, 89, 0, 29]];
 const TOKENS = [
   ['idle', 'Idle (off)'], ['idleB', 'Idle B'], ['keys', 'White keys'], ['keysB', 'Black keys'], ['active', 'Active'], ['space', 'Non-interactive space'],
-  ['pressed', 'Pressed'], ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'], ['warning', 'Warning (REC, CLEAR)'], ['success', 'Success (SAVE, PLAY)'], ['playOff', 'PLAY passive'], ['recOff', 'REC passive'],
+  ['pressed', 'Pressed'], ['warning', 'Warning (REC, CLEAR)'], ['success', 'Success (SAVE, PLAY)'], ['playOff', 'PLAY passive'], ['recOff', 'REC passive'],
   ['side', 'Side buttons'], ['sideOn', 'Side buttons active'],
+  // optional (a checkbox switches each off)
+  ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'],
   // below the divider: colours that follow one of the above until you change them
   ['kit', 'Drum kits'], ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
   ['queued', 'Queued clips'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['copied', 'Copied (DUP)'], ['recDim', 'REC waiting'],
 ];
-const TOKEN_DIVIDER = 'sideOn'; // a line after this one
+const TOKEN_DIVIDER = 'column'; // a line after this one
+const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
+const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
 const TOKEN_BASE = { keysB: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
   mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', copied: 'success', recDim: 'idleB' };
@@ -4163,9 +4171,9 @@ function tokenTheme(name, tokens) {
   const t = { name, tokens, noteBoost: true };
   Object.entries(TOKEN_ROLES).forEach(([role, tk]) => { t[role] = [...tokOf(tokens, tk)]; });
   t.queuedDim = [null, tokens.idleB[1]];
-  const pl = tokens.played[0];
+  const offs = tokens.offs || [], pl = offs.includes('played') ? 'transparent' : tokens.played[0];
   t.vars = { '--note-own': pl, '--note-other': pl, '--pulse': pl, '--pulse-sel': pl, '--off-edge': 'transparent', '--rec-dim-ink': '#f2f2f2',
-    '--colhl': tokens.column[0], // laid over the cells of the selected track's column
+    '--colhl': offs.includes('column') ? 'transparent' : tokens.column[0], // laid over the cells of the selected track's column
     '--roundtint': 'transparent', // (side buttons have their own colours now)
     '--page': tokens.space[0] }; // non-interactive space = the page behind the grid
   return t;
@@ -4495,6 +4503,19 @@ function edRender() {
     const c = rgbaOf((() => { const e = document.createElement('i'); e.style.color = tv[0]; edProbeBox.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })());
     const row = document.createElement('div'); row.className = `edrow${pal ? ' pal' : ''}`;
     const name = document.createElement('span'); name.textContent = label; name.title = tk;
+    if (OPTIONAL_TOKENS.includes(tk)) { // optional colours: a checkbox switches them off
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'tokon';
+      cb.checked = !(tokens.offs || []).includes(tk); cb.setAttribute('aria-label', `Use ${label}`);
+      cb.addEventListener('change', () => {
+        ensureCustom();
+        const tk2 = prefs.customTheme.tokens, set = new Set(tk2.offs || []);
+        if (cb.checked) set.delete(tk); else set.add(tk);
+        tk2.offs = [...set];
+        THEMES.custom = tokenTheme(prefs.customTheme.name, tk2); savePrefs(); applyTheme('custom'); render(); edRender();
+      });
+      name.prepend(cb);
+      if (!cb.checked) row.classList.add('tokoff');
+    }
     // the swatch opens the Launchpad palette (RGB\u2026 in it opens the system colour picker)
     const sw = document.createElement('button'); sw.type = 'button'; sw.className = 'sw'; sw.title = 'Pick a colour'; const fill = document.createElement('i');
     sw.setAttribute('aria-label', `${label}: pick colour`);
@@ -4522,7 +4543,7 @@ function edRender() {
     sw.addEventListener('click', e => {
       e.stopPropagation();
       if (!pal) { try { pick.showPicker(); } catch (_) { pick.click(); } return; } // RGB mode: the system colour picker
-      openPalette(sw, tv[1], i => { hx.value = LP_PAL_FULL[i]; pick.value = LP_PAL_FULL[i]; if (!OVERLAY_TOKENS.has(tk)) op.value = 100; commit(i); led.textContent = i; }); // palette colours are solid
+      openPalette(sw, tokOf(currentTokens(), tk)[1], i => { hx.value = LP_PAL_FULL[i]; pick.value = LP_PAL_FULL[i]; if (!OVERLAY_TOKENS.has(tk)) op.value = 100; commit(i); led.textContent = i; }); // palette colours are solid
     });
     const led = document.createElement('span'); led.className = 'led'; led.textContent = tv[1] || 0; // palette mode: the LED colour number
     op.addEventListener('input', () => { commit(); scrubFill(op); }); show();
