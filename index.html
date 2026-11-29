@@ -420,7 +420,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.47'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.48'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3345,7 +3345,22 @@ function padDown(r, c) {
     case 4: {
       const t = S.tracks[c], name = labelOf(trackButtons[c]);
       if (r === 6) { t.mute = !t.mute; say(`${name} ${t.mute ? 'muted' : 'unmuted'}${anySoloed() ? ' · takes effect when solo is off' : ''}`); }
-      else if (r === 7) { t.solo = !t.solo; say(`${name} solo ${t.solo ? 'on' : 'off'}`); }
+      else if (r === 7) { // SOLO is exclusive; hold one SOLO and tap others to solo several
+        const sayS = () => { const n = S.tracks.filter(x => x.solo); say(n.length ? `Solo · ${S.tracks.map((x, j) => x.solo ? labelOf(trackButtons[j]) : null).filter(Boolean).join(', ')}` : 'Solo off'); };
+        const others = [...held.entries()].filter(([id]) => id !== r * 8 + c && Math.floor(id / 8) === 7);
+        if (others.length) { // held SOLOs + this one = several solos
+          others.forEach(([id, inf]) => { inf.soloUsed = true; S.tracks[id % 8].solo = true; });
+          info.soloUsed = true; t.solo = !t.solo; sayS();
+        } else { // a plain tap (on release): this track alone, or off if it was the only solo
+          info.hold = 0;
+          info.onTap = () => {
+            if (info.soloUsed) return;
+            if (t.solo && !S.tracks.some((x, j) => j !== c && x.solo)) t.solo = false;
+            else S.tracks.forEach((x, j) => { x.solo = j === c; });
+            applyMix(); sayS(); render();
+          };
+        }
+      }
       else if (mods.clear) { clearAuto(c, a => a.k === 'vol', 'Volume'); break; }
       else if (fadeLvl(r, 5, 5) < 0) break;
       else { commit(); t.vol = fadeLvl(r, 5, 5); recordAuto(c, { k: 'vol', v: t.vol }); say(`${name} volume ${volPct(t)}%`); }
