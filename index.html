@@ -425,7 +425,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.57';
+const APP_VERSION = 'v2.58';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1229,7 +1229,7 @@ function rptFire(ti, n, t) {
     ensureClip(tr);
     const cl = tr.clips[tr.active], q = Math.round(lastPlayed.s + (t - lastPlayed.t) / stepDur()), s16 = wrap(q, clipLen(cl));
     cl.notes = cl.notes.filter(x => !(x.s === s16 && x.n === n));
-    const note = { s: s16, n, len: 1 };
+    const note = { s: s16, n, len: 1, q };
     if ((a.vel || 1) < 1) note.v = +a.vel.toFixed(2);
     if (q >= step) note.skip = q;
     cl.notes.push(note);
@@ -1287,7 +1287,7 @@ function arpFire(ti, t, div, st) {
     ensureClip(tr);
     const cl = tr.clips[tr.active], s16 = wrap(st, clipLen(cl));
     cl.notes = cl.notes.filter(x => !(x.s === s16 && x.n === n));
-    cl.notes.push({ s: s16, n, len: Math.max(1, Math.round(div)), skip: st });
+    cl.notes.push({ s: s16, n, len: Math.max(1, Math.round(div)), skip: st, q: st });
   }
 }
 function arpStep(st, t) { // playing: every 16th as the sequencer schedules it
@@ -1705,7 +1705,7 @@ function recordAuto(ti, ev) {
   const s = wrap(Math.floor(pos), clipLen(cl)), f = Math.round((pos - Math.floor(pos)) * 100) / 100;
   const same = a => a.k === ev.k && a.fx === ev.fx && a.i === ev.i && a.pc === ev.pc;
   cl.auto = (cl.auto || []).filter(a => !(a.s === s && same(a) && Math.abs((a.f || 0) - f) < .06));
-  cl.auto.push(f ? { s, f, ...ev } : { s, ...ev });
+  cl.auto.push(f ? { s, f, ...ev, q: Math.floor(pos) } : { s, ...ev, q: Math.floor(pos) });
 }
 // Sound automation kinds: 'pre' = preset picked, 'sp' = sound slider, 'kit' = drum kit loaded.
 // pc ≥ 0 means one note's own sound (sound-per-note mode), -1 the whole track's sound.
@@ -1761,6 +1761,32 @@ function ensureClip(tr) {
   if (slot < 0) slot = 0;
   tr.clips[slot] = { notes: [] };
   tr.active = slot; tr.stopped = false; tr.queued = null;
+  if (S.rec) growClip(tr.clips[slot]);
+}
+/* A new clip recorded from empty grows while you record (up to MAX_CLIP); when REC ends, its length
+   snaps to the nearest whole multiple of 16 steps (16 / 32 / 48) and anything past that end is dropped. */
+const playQ = () => lastPlayed ? lastPlayed.s + (AC.currentTime - lastPlayed.t) / stepDur() : 0; // position in 16ths since PLAY
+function growClip(cl) {
+  if (!cl || cl.grow || cl.len || cl.notes.length || (cl.auto && cl.auto.length)) return; // only a new, empty clip
+  cl.len = MAX_CLIP; cl.grow = { q0: playing && lastPlayed ? Math.round(playQ()) : 0 };
+}
+function growEnd() {
+  const endQ = playQ(); let msg = null;
+  S.tracks.forEach(tr => tr.clips.forEach(cl => {
+    if (!cl || !cl.grow) return;
+    const q0 = cl.grow.q0, took = endQ - q0;
+    const L = Math.max(STEPS, Math.min(MAX_CLIP, Math.round(took / STEPS) * STEPS));
+    if (took < MAX_CLIP) { // (a longer take already wrapped round MAX_CLIP)
+      const keep = x => x.q === undefined || (x.q >= q0 - 1 && x.q - q0 < L);
+      const re = x => { if (x.q !== undefined) x.s = wrap(x.q, L); return x; };
+      cl.notes = cl.notes.filter(keep).map(re);
+      if (cl.auto) cl.auto = cl.auto.filter(keep).map(re);
+    }
+    cl.len = L; delete cl.grow;
+    msg = `Recording off \u00b7 clip length ${L} steps (${L / STEPS} bar${L > STEPS ? 's' : ''})`;
+  }));
+  S.tracks.forEach(tr => tr.clips.forEach(cl => { if (!cl) return; cl.notes.forEach(x => delete x.q); (cl.auto || []).forEach(x => delete x.q); }));
+  return msg;
 }
 // Live recording: quantize to the nearest 16th
 function recordOn(ti, n) {
@@ -1775,7 +1801,7 @@ function recordOn(ti, n) {
     ensureClip(tr);
     const cl = tr.clips[tr.active];
     cl.notes = cl.notes.filter(x => !(x.s === 0 && x.n === n));
-    const note = { s: 0, n, len: 1 }; // step 1 was already scheduled when playback started: no double note
+    const note = { s: 0, n, len: 1, q: 0 }; // step 1 was already scheduled when playback started: no double note
     cl.notes.push(note);
     say('Recording');
     return { note, t0: AC.currentTime };
@@ -1788,7 +1814,7 @@ function recordOn(ti, n) {
   const cl = tr.clips[tr.active];
   const s16 = wrap(q, clipLen(cl));
   cl.notes = cl.notes.filter(x => !(x.s === s16 && x.n === n));
-  const note = { s: s16, n, len: 1 };
+  const note = { s: s16, n, len: 1, q };
   if (pressVel < 1 && !tr.fullVel) note.v = +pressVel.toFixed(2); // played softer than full
   if (q >= step) note.skip = q; // not scheduled yet: don't double the live note
   cl.notes.push(note);
@@ -2303,14 +2329,15 @@ function shiftOct(d) {
   S.oct = Math.max(0, Math.min(5, S.oct + d)); render(); say(`Octave ${S.oct}`); }
 function setRec(on) {
   if (on && !S.rec) commit(); // one UNDO step for the whole take: taken before REC goes on
+  const grown = !on && S.rec ? growEnd() : null; // a new clip gets its length from where you ended the take
   S.rec = on;
   S.recStop = false;
   // REC WAITS (grid settings): REC while stopped arms it, and your first note starts playback + recording
   S.recArm = on && !playing && !!prefs.recWait;
-  if (on) { ensureClip(S.tracks[curTrack]); if (!playing && !S.recArm) startPlay(); }
+  if (on) { ensureClip(S.tracks[curTrack]); growClip(S.tracks[curTrack].clips[S.tracks[curTrack].active]); if (!playing && !S.recArm) startPlay(); }
   else document.documentElement.classList.remove('recflash');
   freeBlink();
-  syncFnKeys(); render(); say(on ? `Recording on track ${labelOf(trackButtons[curTrack])}` : 'Recording off');
+  syncFnKeys(); render(); say(on ? `Recording on track ${labelOf(trackButtons[curTrack])}` : grown || 'Recording off');
 }
 function ensureClipCommit(tr) { if (!(tr.active >= 0 && tr.clips[tr.active]) || tr.stopped) { commit(); ensureClip(tr); } }
 
@@ -3880,7 +3907,7 @@ function clipTap(r, c) {
     t.clips[c] = { notes: [] };
     t.active = c; t.stopped = false; t.queued = null;
     curTrack = r;
-    setRec(true);
+    setRec(true); growClip(t.clips[c]);
     return;
   }
   // tapping the clip that is recording: stop recording at the start of the next bar (tap again to cancel)
