@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.62';
+const APP_VERSION = 'v2.63';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -3225,7 +3225,7 @@ function padDesc(r, c) {
         const k = miniKey(r, c);
         if (k === null) return { tone: 'gap' };
         const pc = k % 12;
-        if (!tr.split) return { label: NAMES[pc], tone: 'dim' };
+        if (!tr.split) return { label: NAMES[pc], tone: r === 6 ? 'dark' : 'keywhite' }; // black / white keys as on KEYS
         const own = tr.kit[pc];
         return { label: own ? PRESETS[own.preset].n : NAMES[pc], tone: pc === tr.kitSel ? blinkTone(r === 6 ? 'dark' : 'keywhite') : (r === 6 ? 'dark' : 'keywhite') }; // picked note blinks
       }
