@@ -423,7 +423,17 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.50'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.51';
+// if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
+addEventListener('error', e => {
+  if (document.getElementById('bootErr')) return;
+  const d = document.createElement('div'); d.id = 'bootErr';
+  d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#5a1410;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 system-ui,sans-serif';
+  d.textContent = `Something went wrong (${APP_VERSION}): ${e.message}. `;
+  const b = document.createElement('button'); b.textContent = 'Reset app settings and reload'; b.style.cssText = 'margin-left:6px;padding:4px 8px';
+  b.onclick = () => { try { localStorage.removeItem('groovebox-prefs'); } catch (_) {} location.reload(); }; // songs and loops are kept
+  d.append(b); document.body.append(d);
+}); // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1972,7 +1982,7 @@ for (let r = 0; r < 10; r++) {
     if (c === -1) { // left column: spare buttons, no function yet
       if (r === 0) { // top-left corner: app version
         const e = document.createElement('div'); e.className = 'corner cornerui';
-        e.innerHTML = '<span class="ver" id="appVer"></span>'; grid.appendChild(e); continue;
+        e.innerHTML = `<span class="ver" id="appVer">${APP_VERSION}</span>`; grid.appendChild(e); continue;
       }
       if (r === 9) { const e = document.createElement('div'); e.className = 'corner'; grid.appendChild(e); continue; }
       const b = document.createElement('button');
@@ -4235,9 +4245,14 @@ if (prefs.customTheme && prefs.customTheme.tokens && !prefs.colFix && /^#8d8d8d$
   prefs.customTheme.tokens.column = ['#535353', 1]; prefs.colFix = 1; try { savePrefs(); } catch (e) {}
 }
 if (prefs.customTheme && prefs.customTheme.tokens) {
-  THEMES.custom = tokenTheme(prefs.customTheme.name, prefs.customTheme.tokens); // your edited theme
-  const b = prefs.customTheme.base; // colours added later: their reset value = what they started as
-  if (b) TOKENS.forEach(([k]) => { if (!b[k]) b[k] = [...prefs.customTheme.tokens[k]]; });
+  try {
+    THEMES.custom = tokenTheme(prefs.customTheme.name, prefs.customTheme.tokens); // your edited theme
+    const b = prefs.customTheme.base; // colours added later: their reset value = what they started as (if they have one)
+    if (b) TOKENS.forEach(([k]) => { const v = prefs.customTheme.tokens[k]; if (!b[k] && Array.isArray(v)) b[k] = [...v]; });
+  } catch (e) { // a theme that can't be read must never stop the app from starting
+    console.error('Custom theme ignored:', e);
+    delete THEMES.custom; if (prefs.theme === 'custom') prefs.theme = 'mono';
+  }
 }
 let theme = THEMES[prefs.theme] || THEMES.classic;
 function applyTheme(id) {
