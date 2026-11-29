@@ -418,7 +418,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.43'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.44'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3803,7 +3803,12 @@ function renderScreen() {
   document.getElementById('scrSub').textContent = message || sub;
   document.getElementById('scrRight2').textContent = `Oct ${S.oct}` + (S.transpose ? ` · ${S.transpose > 0 ? '+' : ''}${S.transpose}` : '') + '';
 }
-function render() { renderPads(); renderTracks(); renderModes(); renderScreen(); syncFnKeys(); }
+function render() {
+  renderPads(); renderTracks(); renderModes(); renderScreen(); syncFnKeys();
+  // SPLIT VIEWS: buttons held on the Launchpad show pressed only on the Launchpad, and nothing stays pressed after
+  if (lpView) lpDown.forEach(el => el.classList.toggle('down', inLpView));
+  if (lpView && !inLpView) document.querySelectorAll('#grid .down').forEach(el => { if (!lpDown.has(el) && !el._webDown && !held.size) el.classList.remove('down'); });
+}
 
 /* ---------- controller layouts: LP PRO (10\u00d710) and LP MINI (9\u00d79) ----------
    Every grid cell was created in order (row 0\u20139, column -1\u20138), so its logical spot is known from its index.
@@ -3954,6 +3959,7 @@ function lpPressRaw(id, down) {
     return down ? padDown(r - 1, c) : padUp(r - 1, c);
   }
   const o = { bubbles: true, pointerId: 1000 + id, isPrimary: false };
+  if (lpView) { if (down) lpDown.add(el); else lpDown.delete(el); } // SPLIT VIEWS: side buttons too
   hwPress = true; // quick repeated presses on the hardware are presses, never a rename double-tap
   try {
     if (down) el.dispatchEvent(new PointerEvent('pointerdown', o));
