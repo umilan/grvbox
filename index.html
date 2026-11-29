@@ -418,7 +418,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.42'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.43'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1023,6 +1023,7 @@ function clipPadFor(ti) {
 }
 // KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
 function flashNote(ti, note, t) {
+  if (lpView && inLpView) return; // SPLIT VIEWS: note flashes follow the screen's page only
   const own = ti === curTrack;
   if (own ? !prefs.keyFlash : !prefs.otherNotes) return;
   const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
@@ -3704,6 +3705,7 @@ function renderPads() {
     const inactive = d.tone === 'off' || d.tone === 'gap';
     b.tabIndex = inactive ? -1 : 0;
     b.setAttribute('aria-hidden', inactive ? 'true' : 'false');
+    if (lpView && lpDown.has(b)) b.classList.toggle('down', inLpView); // SPLIT VIEWS: Launchpad presses stay on the Launchpad
   }
 }
 function renderTracks() {
@@ -3923,6 +3925,7 @@ const lpIsPad = id => id >= 11 && id <= 88 && id % 10 >= 1 && id % 10 <= 8;
    Both surfaces share the same grid buttons: for the Launchpad the app switches to its page, renders, reads the LEDs
    or handles the press, then switches back and renders the screen's page again, all in one go (nothing flickers). */
 let lpView = null; // the Launchpad's page while SPLIT VIEWS is on
+const lpDown = new Set(); // pads held on the Launchpad (not shown pressed on screen)
 const getView = () => ({ activeMode, page2, settings, appSettings, projPage, xyPad, midiPage, midiOutPage, xyPick, sndTab, projBank, projTarget });
 function setView(v) { ({ activeMode, page2, settings, appSettings, projPage, xyPad, midiPage, midiOutPage, xyPick, sndTab, projBank, projTarget } = v); }
 function syncSplit() { lpView = prefs.splitViews ? getView() : null; render(); }
@@ -3946,7 +3949,10 @@ function lpPressRaw(id, down) {
   const el = lpByHw.get(id) || (id >= 1 && id <= 8 && lpByHw.get(100 + id)) || (id >= 101 && id <= 108 && lpByHw.get(id - 100));
   if (!el) { if (down) say(`Launchpad button ${id} has nothing on screen here`); return; }
   const r = +el.dataset.r, c = +el.dataset.c;
-  if (r >= 1 && r <= 8 && c >= 0 && c <= 7) return down ? padDown(r - 1, c) : padUp(r - 1, c);
+  if (r >= 1 && r <= 8 && c >= 0 && c <= 7) {
+    if (lpView) { if (down) lpDown.add(pads[r - 1][c]); else lpDown.delete(pads[r - 1][c]); } // SPLIT VIEWS: pressed only on the Launchpad
+    return down ? padDown(r - 1, c) : padUp(r - 1, c);
+  }
   const o = { bubbles: true, pointerId: 1000 + id, isPrimary: false };
   hwPress = true; // quick repeated presses on the hardware are presses, never a rename double-tap
   try {
