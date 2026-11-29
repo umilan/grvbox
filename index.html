@@ -280,6 +280,7 @@
   .btn.pad.armoff { background: var(--arm-off); color: var(--arm-off-ink); }
   .btn.pad.faded { opacity: .5; } /* MUTE row while any track is soloed */
   .btn.pad.alldim { background: var(--all-dim); color: var(--all-dim-ink); }
+  .btn.pad.allkey { background: var(--all-key, var(--all-dim)); color: var(--all-key-ink, var(--all-dim-ink)); }
   .btn.pad.dim { background: var(--dim); color: var(--dim-ink); }
   .btn.pad.empty { background: var(--empty); }
   .btn.pad.emptycur { background: var(--empty-cur); }
@@ -426,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.60';
+const APP_VERSION = 'v2.61';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -3220,7 +3221,7 @@ function padDesc(r, c) {
         }
         if (r < 6) return { tone: 'off' };
         // little keyboard: ALL on = one sound for every note; off = pick a note, then its sound
-        if (isAllPad(r, c)) return { label: 'ALL', tone: tr.split ? 'alldim' : 'sel' }; // off = dimmed blue
+        if (isAllPad(r, c)) return { label: 'ALL', tone: tr.split ? 'allkey' : blinkTone('allkey') }; // its own colour; on = blinks with Active (like a picked note)
         const k = miniKey(r, c);
         if (k === null) return { tone: 'gap' };
         const pc = k % 12;
@@ -3926,7 +3927,7 @@ function clipTap(r, c) {
 }
 
 /* ============================== RENDER ============================== */
-const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
+const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'allkey', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
 function renderPads() {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const b = pads[r][c], d = padDesc(r, c);
@@ -4283,7 +4284,7 @@ function lpTest() {
 const SHARED_ROLES = { // same meaning in every theme, as on Novation hardware: red = recording, yellow = mute, blue = solo
   rec: ['#e8221b', 5], recDim: ['#4a0f0d', 6], queued: ['#f6b3d1', 56], queuedDim: [null, 59],
   mute: ['#f7ecb5', 15], muteOn: ['#f2c200', 13], solo: ['#b9d4f5', 47], soloOn: ['#1f6fe5', 45],
-  success: ['#2fbf4f', 21], arm: ['#f4b9b5', 6], copied: ['#ffe14a', 13], allDim: ['#34466e', 46], press: ['#f9e58d', 13],
+  success: ['#2fbf4f', 21], arm: ['#f4b9b5', 6], copied: ['#ffe14a', 13], allDim: ['#34466e', 46], allKey: ['#34466e', 46], press: ['#f9e58d', 13],
   noteOwn: [null, 52], noteOther: [null, 41],
 };
 // Every theme uses the same brightness ladder so states read the same on the hardware:
@@ -4348,7 +4349,7 @@ const TOKENS = [
   ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'],
   // below the divider: colours that follow one of the above until you change them
   ['kit', 'Drum kits'], ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
-  ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'],
+  ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['allKey', 'ALL key (SND)'],
   // flashing states (a heading above the first)
   ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'],
   // the LP MINI top row, one colour per action (off state; each follows Side buttons until set)
@@ -4362,7 +4363,7 @@ const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
 const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
-  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', recDim: 'idleB',
+  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', allKey: 'dim', recDim: 'idleB',
   actSongs: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
 const TOKEN_DEFAULT = { copied: ['#ffe14a', 13] }; // own colour until set: DUP yellow
 const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || TOKEN_DEFAULT[k] || ['#000000', 0];
@@ -4371,7 +4372,7 @@ const TOKEN_ROLES = { // role -> token
   pad: 'idle', keyL: 'idle', keyW: 'keys', empty: 'idle', solo: 'solo', arm: 'idle', clipoff: 'clipoff',
   clipempty: 'clipempty', // empty clip slots
   fn: 'side', fnOn: 'sideOn', // round side buttons
-  keyD: 'keysB', kit: 'kit', xy: 'xy', step: 'step', dim: 'dim', recDim: 'recDim', queuedDim: 'idleB', mute: 'mute', allDim: 'dim',
+  keyD: 'keysB', kit: 'kit', xy: 'xy', step: 'step', dim: 'dim', recDim: 'recDim', queuedDim: 'idleB', mute: 'mute', allDim: 'dim', allKey: 'allKey',
   sel: 'active', hot: 'active', stepon: 'stepon', fnDown: 'active', queued: 'queued',
   rec: 'warning', warning: 'warning', // REC on, recording clips, CLEAR on
   success: 'success', // SAVE waiting for a slot
@@ -4434,14 +4435,14 @@ const ROLE_VARS = {
   fnOn: ['--fn-on', '--track-on', '--mode-on'], bright: ['--mode-bright'],
   // shared roles, only when a theme sets its own
   rec: ['--rec'], recDim: ['--rec-dim'], queued: ['--queued'], mute: ['--mute-off'], muteOn: ['--mute-on'],
-  solo: ['--solo-off'], soloOn: ['--solo-on'], arm: ['--arm-off'], copied: ['--copied'], allDim: ['--all-dim'], press: ['--press', '--pad-down'],
+  solo: ['--solo-off'], soloOn: ['--solo-on'], arm: ['--arm-off'], copied: ['--copied'], allDim: ['--all-dim'], allKey: ['--all-key'], press: ['--press', '--pad-down'],
 };
 const INK_OF = { '--pad': '--pad-ink', '--key-light': '--key-light-ink', '--keywhite': '--keywhite-ink', '--kit': '--kit-ink', '--xy': '--xy-ink', '--step': '--step-ink', '--stepon': '--stepon-ink', '--playhead': '--playhead-ink', '--warning': '--warning-ink', '--success': '--success-ink', '--play-off': '--play-off-ink', '--rec-off': '--rec-off-ink', '--tab': '--tab-ink', '--tab-on': '--tab-on-ink', '--clipoff': '--clipoff-ink', '--key-dark': '--key-dark-ink', '--dim': '--dim-ink', '--sel': '--sel-ink',
   '--hot': '--hot-ink', '--fn': '--fn-ink', '--nav': '--nav-ink', '--track': '--track-ink', '--mode': '--mode-ink',
   '--fn-on': '--fn-on-ink', '--track-on': '--track-on-ink', '--mode-on': '--mode-on-ink', '--mode-bright': '--mode-bright-ink',
   '--rec': '--rec-ink', '--rec-dim': '--rec-dim-ink', '--mute-off': '--mute-off-ink', '--mute-on': '--mute-on-ink',
   '--solo-off': '--solo-off-ink', '--solo-on': '--solo-on-ink', '--arm-off': '--arm-off-ink', '--copied': '--copied-ink',
-  '--all-dim': '--all-dim-ink', '--press': '--press-ink', '--pad-down': '--pad-down-ink' };
+  '--all-dim': '--all-dim-ink', '--all-key': '--all-key-ink', '--press': '--press-ink', '--pad-down': '--pad-down-ink' };
 const themeVars = new Set();
 function inkFor(col) {
   const m = /^rgba?\(([^)]+)\)/.exec(col), n = m ? 0 : parseInt(col.slice(1, 7), 16);
@@ -4497,7 +4498,7 @@ const ROLE_FALLBACK = { tab: 'keyD', tabOn: 'sel', keyW: 'keyL', kit: 'keyL', xy
 const led = role => (theme[role] || SHARED_ROLES[role] || theme[ROLE_FALLBACK[role]] || [, 0])[1];
 const ledFaint = i => i <= 0 ? 0 : i <= 3 ? 1 : i - ((i - 4) % 4) + 3; // the same hue's faint step
 const PAD_ROLE = { selpage: 'bright', tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied',
-  armon: 'rec', armoff: 'arm', alldim: 'allDim', dim: 'dim', empty: 'empty', emptycur: 'emptyCur', sel: 'sel', hot: 'hot', rec: 'rec' };
+  armon: 'rec', armoff: 'arm', alldim: 'allDim', allkey: 'allKey', dim: 'dim', empty: 'empty', emptycur: 'emptyCur', sel: 'sel', hot: 'hot', rec: 'rec' };
 // the LED colour of one on-screen button, from what it means (not from its pixels)
 // Original theme: nearest Launchpad palette colour to the button's screen colour
 function lpNearest(el) {
@@ -4720,7 +4721,7 @@ function currentTokens() {
   const colOf = css => { const e = document.createElement('i'); e.style.color = css; edProbeBox.append(e); const c = getComputedStyle(e).color; e.remove(); return rgbaOf(c); };
   // the colours as they really show (some come from the shared Novation colours: yellow MUTE, blue SOLO \u2026)
   const SHOWN = { kit: 'btn pad kit', xy: 'btn pad xy', step: 'btn pad step', stepon: 'btn pad stepon', clipempty: 'btn pad clipempty', clipoff: 'btn pad clipoff',
-    tab: 'btn pad tab', tabOn: 'btn pad tabon', mute: 'btn pad muteoff', muteOn: 'btn pad muteon', solo: 'btn pad solooff', soloOn: 'btn pad soloon', dim: 'btn pad dim', copied: 'btn pad copied', recDim: 'btn pad recwait' };
+    tab: 'btn pad tab', tabOn: 'btn pad tabon', mute: 'btn pad muteoff', muteOn: 'btn pad muteon', solo: 'btn pad solooff', soloOn: 'btn pad soloon', dim: 'btn pad dim', allKey: 'btn pad allkey', copied: 'btn pad copied', recDim: 'btn pad recwait' };
   Object.entries(SHOWN).forEach(([k, cls]) => { look[k] = probe(cls); });
   look.queued = probe('btn pad queued', null, 'color'); // (its blink colour)
   const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')),
