@@ -423,7 +423,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.52';
+const APP_VERSION = 'v2.53';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -577,19 +577,127 @@ const PRESETS = [
   { n: 'RIDE', w: 'square', fixed: 700, uni: 400, ft: 'highpass', L: [0, 5, 0, 4, 6, 2, 0, 3, 4, 0] },
   { n: 'METAL', w: 'square', fixed: 500, uni: 300, ft: 'bandpass', L: [0, 3, 0, 2, 6, 5, 0, 4, 2, 2] },
   { n: 'RISER', w: 'noise', ft: 'bandpass', L: [7, 6, 0, 1, 5, 5, 0, 5, 7, 0] },
+  // ---- added in v2.53: every tab filled to 32 ----
+  // bass
+  { n: 'RUBBER', w: 'triangle', fe: 2, L: [0, 3, 0, 1, 2, 3, 0, 6, 2, 2] },
+  { n: 'WOBBLE', w: 'sawtooth', uni: 6, fe: 1, L: [0, 4, 6, 2, 2, 6, 0, 6, 7, 3] },
+  { n: 'TECHNO\nBASS', w: 'square', fe: 3, L: [0, 2, 0, 1, 2, 5, 0, 6, 2, 2] },
+  { n: 'FM\nPLUCK', w: 'triangle', pd: .02, L: [0, 2, 0, 1, 4, 1, 2, 6, 1, 1] },
+  { n: 'SAW\nBASS', w: 'sawtooth', L: [0, 3, 5, 2, 3, 2, 0, 6, 7, 1] },
+  { n: 'SINE\nPLUCK', w: 'sine', L: [0, 2, 0, 1, 4, 0, 1, 7, 2, 0] },
+  { n: 'DEEP\nSAW', w: 'sawtooth', uni: 8, L: [0, 4, 6, 2, 1, 1, 0, 6, 7, 0] },
+  { n: 'NEURO', w: 'sawtooth', uni: 20, L: [0, 4, 6, 2, 3, 5, 0, 5, 7, 6] },
+  { n: 'HOLLOW', w: 'square', L: [0, 3, 5, 2, 2, 3, 0, 6, 7, 0, 2] },
+  { n: 'BOUNCE', w: 'triangle', fe: 3, L: [0, 2, 0, 1, 3, 4, 0, 6, 1, 1] },
+  { n: 'GRIT', w: 'square', nz: .1, L: [0, 3, 5, 1, 3, 2, 0, 5, 6, 5] },
+  { n: 'MOOG LO', w: 'sawtooth', fe: 1, L: [0, 4, 6, 2, 1, 3, 0, 7, 7, 1] },
+  { n: 'SLIDE\n303', w: 'sawtooth', fe: 3, L: [0, 2, 0, 1, 1, 6, 0, 5, 3, 2, 0, 4, 1] },
+  { n: 'KICK\nBASS', w: 'sine', pd: .06, L: [0, 4, 0, 1, 2, 0, 5, 7, 3, 1] },
+  // synths
+  { n: 'POLY\nSAW', w: 'sawtooth', uni: 10, L: [0, 4, 6, 3, 4, 1, 0, 5, 7, 0] },
+  { n: 'BRIGHT\nLEAD', w: 'sawtooth', L: [0, 4, 6, 2, 6, 2, 0, 5, 7, 1] },
+  { n: 'SOFT\nLEAD', w: 'triangle', L: [1, 4, 6, 2, 4, 0, 0, 5, 7, 0] },
+  { n: 'MONO\nLEAD', w: 'sawtooth', L: [0, 4, 6, 2, 5, 2, 0, 5, 7, 1, 0, 3, 1] },
+  { n: 'SYNC\nLEAD', w: 'square', uni: 3, L: [0, 4, 6, 2, 6, 3, 0, 5, 7, 3] },
+  { n: 'PORTA\nLEAD', w: 'sine', L: [0, 4, 6, 2, 7, 0, 0, 5, 7, 0, 0, 5, 1] },
+  { n: 'ARP\nPLUCK', w: 'square', fe: 2, L: [0, 2, 0, 1, 4, 2, 0, 5, 1, 0] },
+  { n: 'DIGI', w: 'square', uni: 2, fe: 1, L: [0, 3, 3, 1, 5, 4, 0, 5, 3, 2] },
+  { n: 'HOUSE\nSTAB', w: 'sawtooth', uni: 8, fe: 2, L: [0, 2, 0, 1, 3, 3, 0, 6, 1, 0] },
+  { n: 'CHORD\nSTAB', w: 'square', uni: 12, L: [0, 2, 0, 1, 4, 2, 0, 5, 2, 0] },
+  { n: 'LASER\nLEAD', w: 'sawtooth', pd: .2, L: [0, 4, 6, 2, 6, 3, 6, 4, 7, 2] },
+  { n: 'SCREAM', w: 'sawtooth', uni: 10, L: [0, 4, 6, 2, 6, 6, 0, 4, 7, 6] },
+  { n: '8BIT', w: 'square', L: [0, 1, 6, 0, 7, 0, 0, 4, 4, 0] },
+  { n: 'FLUTE\nLEAD', w: 'sine', nz: .05, L: [1, 4, 6, 2, 6, 0, 0, 5, 7, 0] },
+  { n: 'SQUELCH', w: 'sawtooth', fe: 4, L: [0, 2, 2, 1, 2, 7, 0, 5, 3, 3] },
+  { n: 'TRANCE\nLEAD', w: 'sawtooth', uni: 20, L: [0, 4, 6, 3, 5, 2, 0, 5, 7, 1] },
+  { n: 'GLASS\nPLUCK', w: 'sine', uni: 4, L: [0, 3, 0, 3, 7, 0, 0, 5, 2, 0] },
+  // pads
+  { n: 'WARM\nSTR', w: 'sawtooth', uni: 8, L: [5, 6, 7, 6, 3, 1, 0, 5, 7, 0] },
+  { n: 'AIRY', w: 'triangle', uni: 12, nz: .2, L: [6, 6, 7, 7, 5, 1, 0, 5, 7, 0] },
+  { n: 'NIGHT', w: 'sawtooth', uni: 24, L: [7, 6, 7, 7, 1, 3, 0, 5, 7, 0] },
+  { n: 'HALO', w: 'sine', uni: 12, L: [6, 6, 7, 7, 7, 0, 0, 5, 7, 0] },
+  { n: 'FROST', w: 'square', uni: 10, L: [5, 6, 7, 6, 4, 2, 0, 4, 7, 0, 3] },
+  { n: 'DREAM', w: 'triangle', uni: 16, L: [6, 6, 7, 7, 4, 1, 0, 5, 7, 0] },
+  { n: 'SPACE', w: 'sawtooth', uni: 30, L: [7, 7, 7, 7, 3, 4, 0, 5, 7, 0] },
+  { n: 'ORGAN\nPAD', w: 'square', uni: 4, L: [4, 6, 7, 5, 3, 0, 0, 5, 7, 0] },
+  { n: 'VOX\nPAD', w: 'triangle', uni: 8, ft: 'bandpass', L: [5, 6, 7, 6, 4, 3, 0, 6, 7, 0] },
+  { n: 'BRASS\nPAD', w: 'sawtooth', uni: 6, L: [4, 6, 7, 5, 4, 2, 0, 5, 7, 1] },
+  { n: 'SWEEP\nPAD', w: 'sawtooth', uni: 14, fe: 2, L: [6, 7, 7, 7, 2, 4, 0, 5, 7, 0] },
+  { n: 'NOISE\nPAD', w: 'noise', L: [6, 6, 7, 7, 3, 5, 0, 5, 7, 0] },
+  { n: 'MELLOW', w: 'sine', uni: 4, L: [5, 6, 7, 6, 3, 0, 0, 6, 7, 0] },
+  { n: 'SHIMMER', w: 'sine', uni: 20, L: [6, 6, 7, 7, 7, 1, 0, 4, 7, 0, 4] },
+  { n: 'DUST\nPAD', w: 'sawtooth', uni: 8, nz: .2, L: [5, 6, 7, 6, 3, 1, 0, 5, 7, 2] },
+  { n: 'CLOUD', w: 'triangle', uni: 20, L: [7, 7, 7, 7, 4, 0, 0, 5, 7, 0] },
+  { n: 'DARK\nSTR', w: 'sawtooth', uni: 10, L: [6, 6, 7, 6, 1, 1, 0, 6, 7, 0] },
+  { n: 'PULSE\nPAD', w: 'square', uni: 16, L: [5, 6, 7, 6, 3, 3, 0, 4, 7, 1] },
+  { n: 'ECHO\nPAD', w: 'sine', uni: 10, L: [4, 6, 7, 7, 5, 0, 0, 5, 7, 0] },
+  { n: 'TAPE\nPAD', w: 'triangle', uni: 6, L: [5, 6, 7, 6, 2, 1, 0, 6, 7, 3] },
+  { n: 'CRYSTAL', w: 'sine', uni: 8, fe: 1, L: [5, 6, 7, 7, 7, 2, 0, 5, 7, 0] },
+  { n: 'DRIFT', w: 'sawtooth', uni: 40, L: [7, 7, 7, 7, 2, 2, 0, 5, 7, 0] },
+  // real instruments
+  { n: 'GRAND', w: 'triangle', uni: 2, fe: 1, L: [0, 5, 2, 4, 6, 0, 0, 6, 5, 0] },
+  { n: 'UPRIGHT', w: 'triangle', L: [0, 4, 2, 3, 4, 0, 0, 6, 4, 0] },
+  { n: 'RHODES', w: 'sine', uni: 4, L: [0, 5, 2, 4, 5, 0, 1, 6, 5, 2] },
+  { n: 'WURLI', w: 'triangle', uni: 3, L: [0, 4, 2, 3, 5, 1, 0, 6, 4, 3] },
+  { n: 'CELESTA', w: 'sine', L: [0, 3, 0, 3, 7, 0, 0, 5, 3, 0] },
+  { n: 'GLOCK', w: 'sine', pd: .005, L: [0, 3, 0, 3, 7, 0, 1, 5, 3, 0] },
+  { n: 'XYLO', w: 'triangle', pd: .005, L: [0, 2, 0, 1, 7, 0, 1, 6, 1, 0] },
+  { n: 'STEEL\nDRUM', w: 'sine', uni: 6, L: [0, 3, 0, 2, 6, 2, 1, 6, 2, 0] },
+  { n: 'NYLON', w: 'triangle', fe: 2, L: [0, 3, 0, 2, 4, 0, 0, 6, 3, 0] },
+  { n: 'BANJO', w: 'square', fe: 2, L: [0, 2, 0, 1, 5, 2, 0, 5, 1, 1] },
+  { n: 'VIOLIN', w: 'sawtooth', uni: 4, L: [3, 5, 7, 3, 5, 1, 0, 5, 7, 0] },
+  { n: 'TRUMPET', w: 'sawtooth', fe: 1, L: [1, 4, 6, 2, 5, 2, 0, 5, 7, 1] },
+  { n: 'CLARINET', w: 'square', L: [1, 4, 6, 2, 4, 1, 0, 5, 7, 0] },
+  { n: 'OBOE', w: 'sawtooth', ft: 'bandpass', L: [1, 4, 6, 2, 5, 3, 0, 5, 7, 0] },
+  { n: 'BASS\nGTR', w: 'triangle', fe: 1, L: [0, 3, 2, 2, 2, 1, 0, 7, 4, 1] },
+  // hits
+  { n: '707\nKICK', w: 'sine', fixed: 58, pd: .05, L: [0, 3, 0, 1, 3, 0, 6, 7, 2, 1] },
+  { n: 'DEEP\nKICK', w: 'sine', fixed: 45, pd: .1, L: [0, 5, 0, 2, 1, 0, 6, 7, 4, 0] },
+  { n: 'PUNCH\nKICK', w: 'sine', fixed: 60, pd: .03, L: [0, 3, 0, 1, 4, 0, 7, 7, 1, 3] },
+  { n: 'TECHNO\nKICK', w: 'sine', fixed: 50, pd: .06, L: [0, 4, 0, 1, 3, 0, 7, 7, 3, 4] },
+  { n: '707\nSNARE', w: 'triangle', fixed: 210, nz: .75, pd: .02, L: [0, 2, 0, 1, 6, 1, 2, 6, 1, 0] },
+  { n: 'RIM\nSHOT', w: 'triangle', fixed: 900, nz: .3, L: [0, 0, 0, 0, 7, 2, 1, 6, 0, 1] },
+  { n: 'BIG\nCLAP', w: 'noise', ft: 'bandpass', L: [0, 4, 0, 3, 4, 4, 0, 7, 4, 2] },
+  { n: 'TRAP\nSNARE', w: 'triangle', fixed: 240, nz: .8, pd: .02, L: [0, 2, 0, 1, 7, 1, 2, 6, 1, 2] },
+  { n: 'SIDE\nSTICK', w: 'triangle', fixed: 1200, nz: .2, L: [0, 0, 0, 0, 7, 1, 0, 5, 0, 0] },
+  { n: 'ROOM\nSNARE', w: 'triangle', fixed: 180, nz: .7, pd: .02, L: [0, 5, 0, 3, 5, 1, 2, 6, 4, 1] },
+  { n: 'FINGER\nSNAP', w: 'noise', ft: 'highpass', L: [0, 0, 0, 0, 6, 4, 0, 6, 0, 0] },
+  // percussion & fx
+  { n: 'CLOSED\nHAT 2', w: 'noise', ft: 'highpass', L: [0, 0, 0, 0, 7, 2, 0, 4, 0, 0] },
+  { n: 'OPEN\nHAT 2', w: 'noise', ft: 'highpass', L: [0, 5, 0, 3, 7, 2, 0, 4, 4, 0] },
+  { n: 'PEDAL\nHAT', w: 'noise', ft: 'highpass', L: [0, 1, 0, 0, 6, 1, 0, 4, 1, 0] },
+  { n: 'CHINA', w: 'noise', ft: 'bandpass', L: [0, 6, 0, 5, 7, 4, 0, 4, 5, 2] },
+  { n: 'SPLASH', w: 'noise', ft: 'highpass', L: [0, 4, 0, 3, 7, 1, 0, 4, 3, 0] },
+  { n: 'COWBELL\n2', w: 'square', fixed: 800, uni: 250, ft: 'bandpass', L: [0, 2, 0, 1, 6, 2, 0, 5, 2, 0] },
+  { n: 'AGOGO', w: 'sine', fixed: 1100, L: [0, 2, 0, 1, 7, 0, 0, 5, 1, 0] },
+  { n: 'TIMBALE', w: 'triangle', fixed: 450, pd: .02, L: [0, 3, 0, 1, 6, 1, 2, 6, 2, 0] },
+  { n: 'LOW\nTOM', w: 'sine', fixed: 90, pd: .1, L: [0, 4, 0, 1, 4, 0, 3, 7, 3, 0] },
+  { n: 'HIGH\nTOM', w: 'sine', fixed: 180, pd: .08, L: [0, 3, 0, 1, 5, 0, 3, 7, 2, 0] },
+  { n: 'CABASA', w: 'noise', ft: 'highpass', L: [1, 2, 0, 1, 7, 2, 0, 4, 1, 0] },
+  { n: 'TRIANGLE', w: 'sine', fixed: 2600, L: [0, 5, 0, 4, 7, 0, 0, 4, 5, 0] },
+  { n: 'SWEEP\nDOWN', w: 'sawtooth', fixed: 1500, pd: .5, L: [0, 5, 0, 2, 6, 4, 7, 4, 4, 2] },
+  { n: 'GLITCH', w: 'square', fixed: 1300, pd: .01, L: [0, 0, 0, 0, 7, 3, 5, 4, 0, 4] },
+  { n: 'IMPACT', w: 'noise', L: [0, 6, 0, 4, 2, 5, 0, 7, 5, 4] },
 ];
-const pName = i => PRESETS[i].n.replace('\n', ' ');
+// your own samples on sound slots (drag a WAV / MP3 onto a slot; CLEAR + tap = back to the original)
+const userSmp = {}; // preset index → { name, blob, buf }
+const pName = i => userSmp[i] ? userSmp[i].name : PRESETS[i].n.replace('\n', ' ');
 const PI = name => { const i = PRESETS.findIndex(p => p.n.replace('\n', ' ') === name); if (i < 0) throw new Error('preset ' + name); return i; };
 // SND page tabs (top row): KITS, sounds by kind, LOOPS (your audio loops) last
 const SND_TAB_NAMES = ['KITS', 'BASS', 'SYNTH', 'PADS', 'REAL', 'HITS', 'FX', 'LOOPS'];
 const SND_TABS = [null, ...[
-  ['SUB', 'DEEP SUB', 'ACID', '303', 'REESE', 'PLUCK BASS', 'FM BASS', 'DIST BASS', 'SQR BASS', 'MOOG', 'DUB', 'GROWL', 'FUNK', 'FAT SAW', 'ROUND', 'PICK', 'WARM BASS', 'DIRTY'],
-  ['LEAD', 'SUPER SAW', 'SQR LEAD', 'ACID LEAD', 'PLUCK', 'TRANCE PLUCK', 'STAB', 'RAVE STAB', 'HOOVER', 'SWEEP', 'CHIP', 'BLIP', 'WHISTLE', 'ZAP LEAD', 'BUZZ'],
-  ['PAD', 'WARM PAD', 'STRING PAD', 'SOFT PAD', 'DARK PAD', 'GLASS', 'CHOIR', 'AIR', 'SWELL', 'DRONE'],
-  ['PIANO', 'E-PIANO', 'KEYS', 'ORGAN', 'CLAV', 'BELL', 'VIBES', 'MARIMBA', 'KALIMBA', 'MUSIC BOX', 'GUITAR', 'HARP', 'STRINGS', 'CELLO', 'FLUTE', 'BRASS', 'SAX'],
-  ['KICK', '808 KICK', '909 KICK', 'HARD KICK', 'SOFT KICK', 'SUB KICK', 'CLICK KICK', 'DIST KICK', 'LOFI KICK', 'BOOM', // HITS: kicks, then snares & claps
-    'SNARE', '808 SNARE', '909 SNARE', 'TIGHT SNARE', 'FAT SNARE', 'NOISE SNARE', 'LOFI SNARE', 'CLAP', 'CLAP 2', 'SNAP', 'RIM'],
-  ['HAT', 'OPEN HAT', 'SHAKER', 'TAMB', 'RIDE', 'CRASH', 'COW BELL', 'TOM', 'CONGA', 'BONGO', 'CLAVES', 'WOOD', 'METAL', 'LASER', 'ZAP', 'NOISE HIT', 'RISER'],
+  ['SUB', 'DEEP SUB', 'ACID', '303', 'REESE', 'PLUCK BASS', 'FM BASS', 'DIST BASS', 'SQR BASS', 'MOOG', 'DUB', 'GROWL', 'FUNK', 'FAT SAW', 'ROUND', 'PICK', 'WARM BASS', 'DIRTY',
+    'RUBBER', 'WOBBLE', 'TECHNO BASS', 'FM PLUCK', 'SAW BASS', 'SINE PLUCK', 'DEEP SAW', 'NEURO', 'HOLLOW', 'BOUNCE', 'GRIT', 'MOOG LO', 'SLIDE 303', 'KICK BASS'],
+  ['LEAD', 'SUPER SAW', 'SQR LEAD', 'ACID LEAD', 'PLUCK', 'TRANCE PLUCK', 'STAB', 'RAVE STAB', 'HOOVER', 'SWEEP', 'CHIP', 'BLIP', 'WHISTLE', 'ZAP LEAD', 'BUZZ',
+    'POLY SAW', 'BRIGHT LEAD', 'SOFT LEAD', 'MONO LEAD', 'SYNC LEAD', 'PORTA LEAD', 'ARP PLUCK', 'DIGI', 'HOUSE STAB', 'CHORD STAB', 'LASER LEAD', 'SCREAM', '8BIT', 'FLUTE LEAD', 'SQUELCH', 'TRANCE LEAD', 'GLASS PLUCK'],
+  ['PAD', 'WARM PAD', 'STRING PAD', 'SOFT PAD', 'DARK PAD', 'GLASS', 'CHOIR', 'AIR', 'SWELL', 'DRONE',
+    'WARM STR', 'AIRY', 'NIGHT', 'HALO', 'FROST', 'DREAM', 'SPACE', 'ORGAN PAD', 'VOX PAD', 'BRASS PAD', 'SWEEP PAD', 'NOISE PAD', 'MELLOW', 'SHIMMER', 'DUST PAD', 'CLOUD', 'DARK STR', 'PULSE PAD', 'ECHO PAD', 'TAPE PAD', 'CRYSTAL', 'DRIFT'],
+  ['PIANO', 'GRAND', 'UPRIGHT', 'E-PIANO', 'RHODES', 'WURLI', 'KEYS', 'ORGAN', 'CLAV', 'BELL', 'CELESTA', 'GLOCK', 'VIBES', 'MARIMBA', 'XYLO', 'KALIMBA', 'STEEL DRUM', 'MUSIC BOX',
+    'GUITAR', 'NYLON', 'BANJO', 'BASS GTR', 'HARP', 'STRINGS', 'VIOLIN', 'CELLO', 'FLUTE', 'CLARINET', 'OBOE', 'BRASS', 'TRUMPET', 'SAX'],
+  ['KICK', '808 KICK', '909 KICK', '707 KICK', 'HARD KICK', 'PUNCH KICK', 'TECHNO KICK', 'SOFT KICK', 'SUB KICK', 'DEEP KICK', 'CLICK KICK', 'DIST KICK', 'LOFI KICK', 'BOOM', // HITS: kicks, then snares & claps
+    'SNARE', '808 SNARE', '909 SNARE', '707 SNARE', 'TIGHT SNARE', 'FAT SNARE', 'TRAP SNARE', 'ROOM SNARE', 'NOISE SNARE', 'LOFI SNARE', 'CLAP', 'CLAP 2', 'BIG CLAP', 'SNAP', 'FINGER SNAP', 'RIM', 'RIM SHOT', 'SIDE STICK'],
+  ['HAT', 'CLOSED HAT 2', 'PEDAL HAT', 'OPEN HAT', 'OPEN HAT 2', 'SHAKER', 'CABASA', 'TAMB', 'RIDE', 'CRASH', 'SPLASH', 'CHINA', 'COW BELL', 'COWBELL 2', 'AGOGO', 'TRIANGLE',
+    'TOM', 'LOW TOM', 'HIGH TOM', 'CONGA', 'BONGO', 'TIMBALE', 'CLAVES', 'WOOD', 'METAL', 'LASER', 'ZAP', 'SWEEP DOWN', 'GLITCH', 'NOISE HIT', 'IMPACT', 'RISER'],
 ].map(list => list.map(PI)), null]; // last tab: LOOPS
 
 // One-octave drum kits (INST/SND row 4): each kit gives every note C…B its own drum sound.
@@ -614,6 +722,25 @@ const KITS = [
   { n: 'INDUST', p: { kick: 'DIST KICK', snare: 'FAT SNARE', snare2: 'NOISE SNARE', clap: 'NOISE HIT', cow: 'METAL' } },
   { n: 'LATIN', p: { kick: 'SOFT KICK', rim: 'CLAVES', tom: 'CONGA', hat: 'SHAKER', hat2: 'TAMB', cow: 'COW BELL' } },
   { n: 'ACOUSTIC', p: { kick: 'SOFT KICK', snare: 'FAT SNARE', snare2: 'SNARE', rim: 'WOOD', ohat: 'RIDE', cow: 'CRASH' } },
+  // v2.53
+  { n: 'GARAGE', p: { kick: '909 KICK', snare: 'RIM SHOT', snare2: 'CLAP 2', clap: 'SNAP', hat: 'CLOSED HAT 2', hat2: 'SHAKER', ohat: 'OPEN HAT 2', cow: 'TAMB' } },
+  { n: 'BREAKS', p: { kick: 'PUNCH KICK', snare: 'ROOM SNARE', snare2: 'SNARE', clap: 'CLAP', hat: 'HAT', ohat: 'OPEN HAT', cow: 'RIDE' } },
+  { n: 'HIPHOP', p: { kick: 'DEEP KICK', snare: 'LOFI SNARE', snare2: 'SNAP', clap: 'BIG CLAP', rim: 'SIDE STICK', hat: 'PEDAL HAT', cow: 'SHAKER' } },
+  { n: 'BOOM BAP', p: { kick: 'LOFI KICK', snare: 'FAT SNARE', snare2: 'RIM SHOT', clap: 'CLAP', hat: 'HAT', ohat: 'OPEN HAT', cow: 'TAMB' }, all: { 9: 2 } },
+  { n: 'DUB', p: { kick: 'BOOM', snare: 'ROOM SNARE', snare2: 'RIM SHOT', rim: 'SIDE STICK', hat: 'SHAKER', ohat: 'SPLASH', cow: 'IMPACT' } },
+  { n: 'MICRO', p: { kick: 'CLICK KICK', snare: 'TIGHT SNARE', snare2: 'SNAP', clap: 'FINGER SNAP', rim: 'GLITCH', hat: 'PEDAL HAT', ohat: 'CLOSED HAT 2', cow: 'CLAVES' } },
+  { n: 'GABBER', p: { kick: 'DIST KICK', snare: 'TRAP SNARE', snare2: 'NOISE SNARE', clap: 'BIG CLAP', hat: 'CLOSED HAT 2', ohat: 'CHINA', cow: 'IMPACT' }, all: { 9: 4 } },
+  { n: 'DISCO', p: { kick: '707 KICK', snare: '707 SNARE', snare2: 'CLAP', clap: 'CLAP 2', hat: 'HAT', ohat: 'OPEN HAT 2', cow: 'COWBELL 2' } },
+  { n: 'FUNK', p: { kick: 'SOFT KICK', snare: 'ROOM SNARE', snare2: 'RIM SHOT', clap: 'CLAP', rim: 'SIDE STICK', hat: 'PEDAL HAT', ohat: 'OPEN HAT', cow: 'AGOGO' } },
+  { n: '808 DEEP', p: { kick: 'SUB KICK', snare: '808 SNARE', snare2: 'CLAP', clap: 'CLAP 2', tom: 'LOW TOM', hat: 'HAT', ohat: 'OPEN HAT', cow: 'COW BELL' } },
+  { n: '909 CLUB', p: { kick: '909 KICK', snare: '909 SNARE', snare2: 'CLAP 2', clap: 'BIG CLAP', tom: 'HIGH TOM', hat: 'CLOSED HAT 2', ohat: 'OPEN HAT 2', cow: 'RIDE' } },
+  { n: 'ROOM', p: { kick: 'SOFT KICK', snare: 'ROOM SNARE', snare2: 'SNARE', rim: 'SIDE STICK', tom: 'LOW TOM', ohat: 'RIDE', cow: 'SPLASH' } },
+  { n: 'METAL', p: { kick: 'HARD KICK', snare: 'FAT SNARE', snare2: 'METAL', clap: 'NOISE HIT', rim: 'GLITCH', ohat: 'CHINA', cow: 'COWBELL 2' } },
+  { n: 'GLITCH', p: { kick: 'CLICK KICK', snare: 'NOISE SNARE', snare2: 'GLITCH', clap: 'ZAP', rim: 'LASER', hat: 'CLOSED HAT 2', ohat: 'SWEEP DOWN', cow: 'GLITCH' } },
+  { n: 'DEEP', p: { kick: 'DEEP KICK', snare: 'NOISE SNARE', snare2: 'SNAP', clap: 'CLAP 2', hat: 'PEDAL HAT', ohat: 'OPEN HAT', cow: 'IMPACT' } },
+  { n: 'TRIBAL', p: { kick: 'BOOM', snare: 'TIMBALE', snare2: 'BONGO', rim: 'CLAVES', tom: 'CONGA', hat: 'SHAKER', hat2: 'CABASA', cow: 'AGOGO' } },
+  { n: 'RAVE', p: { kick: 'TECHNO KICK', snare: '909 SNARE', snare2: 'BIG CLAP', clap: 'CLAP', hat: 'CLOSED HAT 2', ohat: 'OPEN HAT 2', cow: 'RISER' } },
+  { n: 'LOFI 2', p: { kick: 'LOFI KICK', snare: 'LOFI SNARE', snare2: 'SNAP', clap: 'CLAP', rim: 'WOOD', hat: 'PEDAL HAT', ohat: 'SPLASH', cow: 'TRIANGLE' }, all: { 4: 3, 9: 2 } },
 ];
 function buildKit(k) {
   const kit = {};
@@ -1235,7 +1362,12 @@ function voiceSynth(ti, note, t, vel = 1) {
   else filt.connect(amp);
   amp.connect(bus[ti].input);
   const srcs = [];
-  if (P.w !== 'noise') {
+  const smp = smpFor(snd.preset);
+  if (smp) { // your sample instead of the oscillators: pitched from C3 (drum slots: half-speed steps like their synth)
+    const b = c.createBufferSource(); b.buffer = smp.buf;
+    b.playbackRate.value = P.fixed ? Math.pow(2, (pn - 48) / 24) : Math.pow(2, (pn - 48) / 12);
+    b.connect(into); b.start(t); srcs.push(b);
+  } else if (P.w !== 'noise') {
     const g = c.createGain();
     g.gain.value = (1 - (P.nz || 0) * .6) * (P.uni ? .6 : 1);
     g.connect(into);
@@ -1253,7 +1385,7 @@ function voiceSynth(ti, note, t, vel = 1) {
       o.connect(g); o.start(t); srcs.push(o);
     });
   }
-  if (P.w === 'noise' || P.nz) {
+  if (!smp && (P.w === 'noise' || P.nz)) {
     const n = c.createBufferSource();
     n.buffer = NOISE; n.loop = true;
     const g = c.createGain();
@@ -2127,7 +2259,7 @@ function sndSlot(r, c) {
   if (r < r0 || r > last || c >= cols) return null;
   const t = curSndTab(), k = (r - r0) * cols + c;
   if (t === 0) return k < KITS.length ? { kind: 'kit', k } : { kind: 'none' };
-  if (t === 7) return k < 8 ? { kind: 'loop', slot: k } : { kind: 'none' }; // your audio loops: record / drop a file
+  if (t === 7) return k < loopSlots.length ? { kind: 'loop', slot: k } : { kind: 'none' }; // your audio loops: record / drop a file
   return k < SND_TABS[t].length ? { kind: 'preset', i: SND_TABS[t][k] } : { kind: 'none' };
 }
 const isAllPad = (r, c) => r === 7 && c === 7;
@@ -2365,7 +2497,7 @@ const LOOP_DEFAULTS = [
   { name: 'BEAT', bars: 1, src: 'loops/beat.wav' },
   { name: 'WEIRD PERC', bars: 8, src: 'loops/weird-perc-150.wav' },
 ];
-const loopSlots = Array(8).fill(null).map((_, i) => (LOOP_DEFAULTS[i] ? { ...LOOP_DEFAULTS[i], buf: null } : null));
+const loopSlots = Array(32).fill(null).map((_, i) => (LOOP_DEFAULTS[i] ? { ...LOOP_DEFAULTS[i], buf: null } : null));
 let loopTarget = -1;
 // your own loop files live in this browser's IndexedDB (slot → { name, bars, blob } or { removed: true })
 const loopDB = (() => {
@@ -2385,8 +2517,36 @@ const loopDB = (() => {
   };
 })();
 loopDB.all().then(all => Object.entries(all).forEach(([k, v]) => {
-  loopSlots[+k] = v && !v.removed ? { name: v.name, bars: v.bars, blob: v.blob, buf: null } : null;
+  const sm = /^smp-(\d+)$/.exec(k);
+  if (sm) { if (v && !v.removed && PRESETS[+sm[1]]) userSmp[+sm[1]] = { name: v.name, blob: v.blob, buf: null }; return; }
+  if (/^\d+$/.test(k) && +k < loopSlots.length) loopSlots[+k] = v && !v.removed ? { name: v.name, bars: v.bars, blob: v.blob, buf: null } : null;
 })).then(() => render()).catch(() => {});
+// a sound slot's own sample: decoded the first time it's needed
+function smpFor(i) {
+  const s = userSmp[i];
+  if (!s) return null;
+  if (!s.buf && !s.loading && AC) s.loading = s.blob.arrayBuffer().then(ab => AC.decodeAudioData(ab)).then(b => { s.buf = b; }).catch(() => { s.loading = null; });
+  return s.buf ? s : null;
+}
+async function loadSmpFile(i, file) {
+  audio();
+  say(`Loading ${file.name}\u2026`);
+  try {
+    const buf = await AC.decodeAudioData(await file.arrayBuffer());
+    const name = file.name.replace(/\.[^.]+$/, '').toUpperCase().replace(/[_-]+/g, ' ').trim().slice(0, 16);
+    userSmp[i] = { name, blob: file, buf };
+    let kept = true;
+    try { await loopDB.put(`smp-${i}`, { name, blob: file }); } catch (e) { kept = false; }
+    say(`${PRESETS[i].n.replace('\n', ' ')} \u2192 ${name}${kept ? '' : ' \u00b7 kept for this session only'} \u00b7 CLEAR + tap = the original sound`);
+  } catch (e) { say(`Couldn't read ${file.name} as audio`); }
+  render();
+}
+function removeSmp(i) {
+  const n = userSmp[i] && userSmp[i].name;
+  delete userSmp[i];
+  loopDB.put(`smp-${i}`, { removed: true }).catch(() => {});
+  say(`${PRESETS[i].n.replace('\n', ' ')} \u00b7 back to the original sound${n ? ` (${n} removed)` : ''}`);
+}
 const loopFile = document.createElement('input');
 loopFile.type = 'file'; loopFile.accept = 'audio/*'; loopFile.id = 'loop-file'; loopFile.hidden = true;
 document.body.appendChild(loopFile);
@@ -2419,8 +2579,8 @@ async function loadLoopFile(slot, file) {
 const loopSlotAt = el => {
   const pad = el && el.closest && el.closest('.btn.pad');
   if (!pad || activeMode !== 1 || page2 || settings || appSettings || projPage || midiPage || xyPad) return -1;
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (pads[r][c] === pad) { const sl = sndSlot(r, c); return sl && sl.kind === 'loop' ? sl.slot : -1; }
-  return -1;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (pads[r][c] === pad) { const sl = sndSlot(r, c); return sl && sl.kind === 'loop' ? sl.slot : sl && sl.kind === 'preset' ? 1000 + sl.i : -1; }
+  return -1; // a loop slot, or 1000 + a sound slot's preset
 };
 let dropPad = null;
 const setDropPad = p => { if (dropPad === p) return; if (dropPad) dropPad.classList.remove('droptarget'); dropPad = p; if (p) p.classList.add('droptarget'); };
@@ -2438,9 +2598,9 @@ document.addEventListener('drop', e => {
   e.preventDefault();
   setDropPad(null);
   const c = loopSlotAt(e.target), f = e.dataTransfer.files[0];
-  if (c < 0) return say(activeMode === 1 && !page2 ? 'Drop the file on a loop pad (the loop row)' : 'Open SND, then drop the file on a loop pad');
+  if (c < 0) return say(activeMode === 1 && !page2 ? 'Drop the file on a sound or loop pad' : 'Open SND, then drop the file on a sound or loop pad');
   if (!f || !(/^audio\//.test(f.type) || /\.(wav|aiff?|mp3|ogg|flac|m4a)$/i.test(f.name))) return say('That isn\u2019t an audio file');
-  loadLoopFile(c, f);
+  if (c >= 1000) loadSmpFile(c - 1000, f); else loadLoopFile(c, f);
 });
 /* ---------- record a loop from the audio input: tap an empty loop pad = record, tap it again = stop ----------
    While playing, recording starts and stops on bar lines, so the loop is a whole number of bars. */
@@ -2999,7 +3159,7 @@ function padDesc(r, c) {
         if (sl && sl.kind === 'none') return { tone: 'off' };
         if (sl && sl.kind === 'preset') {
           const i = sl.i;
-          return { label: PRESETS[i].n, tone: tr.loop < 0 && soundFor(tr, tr.kitSel).preset === i ? 'sel' : 'white' };
+          return { label: userSmp[i] ? `${userSmp[i].name.slice(0, 10)}\n\u266a WAV` : PRESETS[i].n, tone: tr.loop < 0 && soundFor(tr, tr.kitSel).preset === i ? 'sel' : 'white' };
         }
         if (sl && sl.kind === 'kit') return { label: `KIT\n${KITS[sl.k].n}`, tone: tr.loop < 0 && tr.split && tr.kitName === KITS[sl.k].n ? 'sel' : 'kit' };
         if (sl && sl.kind === 'loop') { // audio loop slots: your own files
@@ -3158,6 +3318,7 @@ function padDown(r, c) {
     case 1: {
       const kitNote = 12 * (S.oct + 2) + tr.kitSel;
       const sl = !page2 ? sndSlot(r, c) : null;
+      if (mods.clear && sl && sl.kind === 'preset' && userSmp[sl.i]) { fnKeys.CLEAR._markUsed?.(); removeSmp(sl.i); break; }
       if (mods.clear && sl && sl.kind === 'loop') { // CLEAR + tap a loop slot: remove that audio file
         fnKeys.CLEAR._markUsed?.();
         if (loopSlots[sl.slot]) removeLoop(sl.slot); else say('That loop slot is empty');
