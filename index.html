@@ -397,7 +397,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.30'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.31'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3626,7 +3626,13 @@ function instName(tr) {
 }
 // SETTINGS is part of the section group: while it's open no section is lit
 function openSettings() { appSettings = true; projPage = false; midiPage = false; settings = false; releaseAll(); render(); }
-function openProjects(mode) { if (!projPage) projBank = currentProj >= 0 ? Math.floor(currentProj / projPerPage()) : 0; projPage = mode; appSettings = false; midiPage = false; settings = false; releaseAll(); render(); }
+function openProjects(mode) {
+  if (projPage === mode && isMini()) { // LP MINI: SONGS again = next page of song slots
+    projBank = (projBank + 1) % projPages(); render();
+    const n = projPerPage();
+    return say(`Songs ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)} \u00b7 SONGS again for the next page`);
+  }
+  if (!projPage) projBank = currentProj >= 0 ? Math.floor(currentProj / projPerPage()) : 0; projPage = mode; appSettings = false; midiPage = false; settings = false; releaseAll(); render(); }
 // Section buttons (and their keys): pick a section; the selected one again flips to its page 2
 function pickSection(i) {
   // a page with no exit button of its own (settings, songs, MIDI, XY pad): the lit section key is BACK,
@@ -3709,7 +3715,7 @@ function render() { renderPads(); renderTracks(); renderModes(); renderScreen();
    (no track 8: it is hidden and silent). On CLIPS the slots move up a row so slot 1 stays visible. */
 [...grid.children].forEach((el, i) => { el.dataset.r = Math.floor(i / 10); el.dataset.c = (i % 10) - 1; });
 // LP MINI view of the pads: normally the bottom-left 7\u00d77; E = show the top row, F = show the right column
-const miniView = { up: false, right: false };
+const miniView = { up: false, right: false }; // (VIEW shifts were removed in v2.31: always the bottom 7 rows)
 function toggleMiniView(which) {
   if (!isMini()) return say('VIEW shifts only exist in the LP MINI layout');
   if (projPage) { // songs page: VIEW \u2191 pages through the song slots (the arrows are gone on LP MINI)
@@ -3721,10 +3727,9 @@ function toggleMiniView(which) {
   releaseAll(); applyLayout(); render();
   say(`View \u00b7 ${miniView.up ? 'top 7 rows' : 'bottom 7 rows'}`);
 }
-// LP MINI (v2.29): no left column. The top row is SONGS (hold = SETTINGS), SAVE, DUP, CLEAR, UNDO (hold = REDO),
-// VIEW \u2191, then the two right-hand buttons; the arrows and REDO are gone. Pads: all 8 columns, 7 of the 8 rows
-// (VIEW \u2191 shows the top row); tracks 1\u20138 on the bottom row.
-const MINI_TOP = { '-1,1': 1, '-1,2': 2, '-1,3': 3, '-1,4': 4, '4,0': 5, '-1,5': 6, '6,0': 7, '7,0': 8 }; // "column,row" \u2192 top-row spot
+// LP MINI: no left column. The top row is SONGS, SAVE, DUP, CLEAR, UNDO (hold = REDO), SETTINGS, then the two
+// right-hand buttons; the arrows and REDO are gone. Pads: all 8 columns, the bottom 7 of the 8 rows; tracks 1\u20138 on the bottom row.
+const MINI_TOP = { '-1,1': 1, '-1,2': 2, '-1,3': 3, '-1,4': 4, '4,0': 5, '-1,8': 6, '6,0': 7, '7,0': 8 }; // H SETTINGS in spot 6 (no VIEW since v2.31) // "column,row" \u2192 top-row spot
 function placeOf(r, c) {
   if (prefs.layout !== 'mini') return [r + 1, c + 2];
   if (r === 0 && c === 8) return [1, 9];                         // settings gear (with the version under it)
@@ -3750,7 +3755,7 @@ function applyLayout() {
   // E / F carry the view shifts on LP MINI (plain letters otherwise)
   [['E', 'up', '\u2191'], ['F', 'right', '\u2192']].forEach(([L, k, arrow], j) => {
     const b = document.getElementById(`btn-${5 + j}-left`); if (!b) return;
-    const lab = prefs.layout === 'mini' ? `${L}\nVIEW ${arrow}` : L;
+    const lab = L;
     if (labelOf(b) !== lab) setLabel(b, lab);
     b.setAttribute('aria-pressed', String(prefs.layout === 'mini' && miniView[k]));
   });
