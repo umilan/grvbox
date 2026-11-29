@@ -406,7 +406,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.32'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.33'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -917,6 +917,9 @@ const PREFS = [
   { key: 'smoothLvl', value: 3, label: 'HIGH', name: 'XY smoothing high' },
 ];
 const PREFS_KEY = 'groovebox-prefs';
+// row 3: new-song template (sounds, kits, loops, FX, mix, ARP, tempo of the current song; clips left out)
+PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-song template' };
+PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New songs use the built-in setup again' };
 PREFS[63] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
 const prefs = { flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
@@ -2195,15 +2198,34 @@ function settingsDown(r, c) {
 // modulation, and DELAY / REVERB on top — the order the effects are wired in (FX_ORDER). Top row: XY shortcuts.
 const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
+const TPL_KEY = 'groovebox-template';
+function songTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 function prefsDesc(r, c) {
   const p = PREFS[r * 8 + c];
   if (!p) return { tone: 'off' };
+  if (p.action) { // one-shot actions (a pressed pad flashes)
+    const has = !!songTemplate();
+    if (p.action === 'tplSave') return { label: p.label, tone: has ? 'sel' : 'white' }; // lit = a template is saved
+    return { label: p.label, tone: has ? 'white' : 'empty' };
+  }
   if (p.value !== undefined) // one-of-four choice: only the chosen one is lit
     return { label: p.label, tone: prefs[p.key] === p.value ? 'sel' : 'white' };
   return { label: p.label, tone: prefs[p.key] ? 'sel' : 'white' };
 }
 function prefsDown(r, c) {
   const p = PREFS[r * 8 + c];
+  if (!p) return;
+  if (p.action === 'tplSave') {
+    const t = projectState();
+    t.tracks.forEach(tr => { tr.clips = Array(8).fill(null); tr.active = -1; tr.stopped = false; }); // the setup, not the music
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(t)); say('Template saved \u00b7 new songs (tap an empty song slot) start with this setup'); }
+    catch (e) { say('Couldn\u2019t save the template (browser storage full?)'); }
+    return;
+  }
+  if (p.action === 'tplReset') {
+    try { localStorage.removeItem(TPL_KEY); } catch (e) {}
+    return say('Template cleared \u00b7 new songs use the built-in setup');
+  }
   if (p.value !== undefined) { prefs[p.key] = p.value; savePrefs(); say(p.name); return; }
   prefs[p.key] = !prefs[p.key];
   savePrefs();
@@ -2684,6 +2706,8 @@ function quickSave(asNew) {
 }
 // a new song: the start song's instruments and settings, with every clip removed
 function blankSong() {
+  const tpl = songTemplate(); // your template (SETTINGS \u2192 SAVE AS TEMPLATE), else the built-in setup
+  if (tpl) return tpl;
   const p = JSON.parse(DEMOS[1].data);
   p.tracks.forEach(t => { t.clips = Array(8).fill(null); t.active = -1; t.stopped = false; });
   return p;
@@ -2741,7 +2765,7 @@ function projDown(r, c) {
     commit(); // UNDO brings back the song you had
     applyProject(blankSong());
     currentProj = slot; projTarget = -1; rememberSong();
-    say(`Slot ${slot + 1} \u00b7 new empty song \u00b7 SAVE to keep it`);
+    say(`Slot ${slot + 1} \u00b7 new song${songTemplate() ? ' from your template' : ''} \u00b7 SAVE to keep it`);
     render();
     return;
   }
