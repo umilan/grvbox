@@ -43,8 +43,8 @@
     --arm-off-ink: #5a0f0b;
     --all-dim: #34466e;
     --all-dim-ink: #c9d8f5;
-    --copied: #2fbf4f;    /* copied clip: the success colour */
-    --copied-ink: #06200c;
+    --copied: #ffe14a;    /* DUP: its button and copied items blink yellow */
+    --copied-ink: #2a2300;
     --dim: #333333;
     --dim-ink: #7a7a7a;
     --sel: #ffffff;        /* active / selected */
@@ -195,6 +195,7 @@
   .io .edrow input.tokon { margin: 0 6px 0 0; vertical-align: -2px; }
   .io .edrow.tokoff .sw, .io .edrow.tokoff .led, .io .edrow.tokoff input:not(.tokon) { opacity: .3; }
   .io hr.eddiv { border: 0; border-top: 1px solid #3a3a3a; margin: 12px 0 8px; }
+  .io p.edsec { margin: 0 0 2px; font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
   .io .edrow.pal { grid-template-columns: 1fr 22px 82px 24px; }
   .io .edrow .led { font: 13px/1 ui-monospace, monospace; color: var(--screen-dim); }
   .io .edrow { position: relative; }
@@ -287,7 +288,7 @@
   /* round side buttons: an optional tint laid over whatever state colour they show */
   .grid .btn.btn.fn, .grid .btn.btn.nav, .grid .btn.btn.mode, .grid .btn.btn.track { background-image: linear-gradient(var(--roundtint, transparent), var(--roundtint, transparent)); }
   /* status colours stay pure: green PLAY / SAVE / DUP, red REC / CLEAR, the recording pulse */
-  .grid .btn.btn.fn.ok[aria-pressed="true"], .grid .btn.btn.fn.warn[aria-pressed="true"], .grid .btn.btn.fn.rec[aria-pressed="true"], .grid .btn.btn.fn.recplay { background-image: none; }
+  .grid .btn.btn.fn.ok[aria-pressed="true"], .grid .btn.btn.fn.dupkey[aria-pressed="true"], .grid .btn.btn.fn.warn[aria-pressed="true"], .grid .btn.btn.fn.rec[aria-pressed="true"], .grid .btn.btn.fn.recplay { background-image: none; }
   /* PLAY and REC when off: a dim version of their colour (bright green / red when on) */
   .grid .btn.btn.fn.playkey:not([aria-pressed="true"]):not(.recplay):not(.down) { background: var(--play-off, color-mix(in srgb, var(--success) 32%, #000)); color: var(--play-off-ink, #e8f5ea); background-image: none; }
   .grid .btn.btn.fn.rec:not([aria-pressed="true"]):not(.down) { background: var(--rec-off, color-mix(in srgb, var(--rec) 32%, #000)); color: var(--rec-off-ink, #f8e3e2); background-image: none; }
@@ -316,6 +317,7 @@
   .btn.fn[aria-pressed="true"] { background: var(--fn-on); color: var(--fn-on-ink); font-weight: 500; }
   .btn.fn.rec[aria-pressed="true"] { background: var(--rec); color: var(--rec-ink); }
   .btn.fn.ok[aria-pressed="true"] { background: var(--success); color: var(--success-ink); }
+  .btn.fn.dupkey[aria-pressed="true"] { background: var(--copied); color: var(--copied-ink); }
   .btn.fn.warn[aria-pressed="true"] { background: var(--warning, var(--rec)); color: var(--warning-ink, var(--rec-ink)); }
   .btn.fn.bright[aria-pressed="true"] { background: var(--mode-bright); color: var(--mode-bright-ink); }
   .btn.fn.recplay.recplay { background: var(--rec-dim); color: var(--rec-dim-ink); } /* recording wins over the green PLAY */
@@ -351,7 +353,7 @@
   /* pressed = yellow on every button (last so it wins over on/selected states) */
   .grid .btn.btn.down,
   .grid .btn.track:active, .grid .btn.mode:active { background: var(--press); color: var(--press-ink); }
-  .duping .grid .btn.pad.down, .grid .btn.pad.pasted { background: var(--success); color: var(--success-ink); } /* DUP: copy / paste presses */
+  .duping .grid .btn.pad.down, .grid .btn.pad.pasted { background: var(--copied); color: var(--copied-ink); } /* DUP: copy / paste presses */
   .clearing .grid .btn.pad.down { background: var(--warning, var(--rec)); color: var(--warning-ink, var(--rec-ink)); } /* CLEAR on: pressing = clearing */
   @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
 </style>
@@ -423,7 +425,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.56';
+const APP_VERSION = 'v2.57';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1971,7 +1973,7 @@ function modifierKey(b, key, label) {
   // a latched DUP waits for a copy, then for the place to paste, then turns off.
   const latch = key === 'clear' || key === 'dup';
   if (key === 'clear') b.classList.add('warn'); // CLEAR on = warning colour (red)
-  if (key === 'dup') b.classList.add('ok');     // DUP on = success colour (green)
+  if (key === 'dup') b.classList.add('dupkey'); // DUP on = blinks in the DUP colour (yellow)
   let isDown = false, used = false, rename = false, latched = false, wasLatched = false, t0 = 0;
   const unlatch = () => { latched = false; mods[key] = false; b.setAttribute('aria-pressed', 'false'); render(); };
   b._unlatch = unlatch;
@@ -4253,7 +4255,7 @@ function lpTest() {
 const SHARED_ROLES = { // same meaning in every theme, as on Novation hardware: red = recording, yellow = mute, blue = solo
   rec: ['#e8221b', 5], recDim: ['#4a0f0d', 6], queued: ['#f6b3d1', 56], queuedDim: [null, 59],
   mute: ['#f7ecb5', 15], muteOn: ['#f2c200', 13], solo: ['#b9d4f5', 47], soloOn: ['#1f6fe5', 45],
-  success: ['#2fbf4f', 21], arm: ['#f4b9b5', 6], copied: ['#2fbf4f', 21], allDim: ['#34466e', 46], press: ['#f9e58d', 13],
+  success: ['#2fbf4f', 21], arm: ['#f4b9b5', 6], copied: ['#ffe14a', 13], allDim: ['#34466e', 46], press: ['#f9e58d', 13],
   noteOwn: [null, 52], noteOther: [null, 41],
 };
 // Every theme uses the same brightness ladder so states read the same on the hardware:
@@ -4318,15 +4320,19 @@ const TOKENS = [
   ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'],
   // below the divider: colours that follow one of the above until you change them
   ['kit', 'Drum kits'], ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
-  ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['queued', 'Queued clips'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['copied', 'Copied (DUP)'], ['recDim', 'REC waiting'],
+  ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'],
+  // flashing states (a heading above the first)
+  ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'],
 ];
+const TOKEN_SECTIONS = { copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
 const TOKEN_DIVIDER = 'column'; // a line after this one
 const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
 const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
-  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', copied: 'success', recDim: 'idleB' };
-const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || ['#000000', 0];
+  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', recDim: 'idleB' };
+const TOKEN_DEFAULT = { copied: ['#ffe14a', 13] }; // own colour until set: DUP yellow
+const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || TOKEN_DEFAULT[k] || ['#000000', 0];
 const OVERLAY_TOKENS = new Set(['played', 'playhead', 'column']); // laid over other colours: they keep their opacity
 const TOKEN_ROLES = { // role -> token
   pad: 'idle', keyL: 'idle', keyW: 'keys', empty: 'idle', solo: 'solo', arm: 'idle', clipoff: 'clipoff',
@@ -4413,6 +4419,10 @@ function inkFor(col) {
 if (prefs.customTheme && prefs.customTheme.tokens && !prefs.colFix && /^#8d8d8d$/i.test((prefs.customTheme.tokens.column || [])[0] || '')) {
   prefs.customTheme.tokens.column = ['#535353', 1]; prefs.colFix = 1; try { savePrefs(); } catch (e) {}
 }
+if (prefs.customTheme && prefs.customTheme.tokens && !prefs.dupFix) { // v2.57: DUP blinks yellow (it was the green success colour)
+  [prefs.customTheme.tokens, prefs.customTheme.base].forEach(t => { if (t && Array.isArray(t.copied) && /^#2fbf4f/i.test(t.copied[0] || '')) t.copied = ['#ffe14a', 13]; });
+  prefs.dupFix = 1; try { savePrefs(); } catch (e) {}
+}
 if (prefs.customTheme && prefs.customTheme.tokens) {
   try {
     THEMES.custom = tokenTheme(prefs.customTheme.name, prefs.customTheme.tokens); // your edited theme
@@ -4462,9 +4472,9 @@ function lpColor(el) {
   if (theme.match) return (cl.contains('gap') || cl.contains('off') || (cl.contains('spare') && labelOf(el).trim().length <= 1)) ? 0 : lpNearest(el);
   if (cl.contains('pad')) {
     if (cl.contains('gap') || cl.contains('off') || cl.contains('octkey')) return 0;
-    if (cl.contains('pasted')) return led('success');
+    if (cl.contains('pasted')) return led('copied');
     if (cl.contains('colhl') && cl.contains('clipempty')) return led('emptyCur');
-    if (cl.contains('down')) return root.contains('clearing') ? led('warning') : root.contains('duping') ? led('success') : led('press');
+    if (cl.contains('down')) return root.contains('clearing') ? led('warning') : root.contains('duping') ? led('copied') : led('press');
     if (theme.tokens && theme.tokens.played && theme.tokens.played[1] && (cl.contains('nhit') || cl.contains('ohit') || cl.contains('hit')))
       return theme.tokens.played[1]; // a theme with its own LED colour for played notes
     if (theme.noteBoost && (cl.contains('nhit') || cl.contains('ohit') || cl.contains('hit'))) { // played note: one grey step brighter than its state
@@ -4485,6 +4495,7 @@ function lpColor(el) {
   if (cl.contains('rec') && on) return led('rec');
   if (cl.contains('warn') && on) return led('warning');
   if (cl.contains('recplay')) return root.contains('recflash') ? led('rec') : led('recDim');
+  if (cl.contains('dupkey') && on) return led('copied');
   if (cl.contains('ok') && on) return led('success');
   if (cl.contains('playkey')) return theme.playOff ? led('playOff') : ledDimHue(led('success')); // PLAY stopped: dim green
   if (cl.contains('rec')) return theme.recOff ? led('recOff') : ledDimHue(led('rec'));          // REC off: dim red
@@ -4669,7 +4680,7 @@ function currentTokens() {
   look.queued = probe('btn pad queued', null, 'color'); // (its blink colour)
   const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')),
     keysB: led('keyD'), side: led('fn'), sideOn: led('fnOn') };
-  Object.keys(TOKEN_BASE).forEach(k => { if (k !== 'keysB') leds[k] = led(k); });
+  Object.keys(TOKEN_BASE).concat(Object.keys(TOKEN_DEFAULT)).forEach(k => { if (k !== 'keysB') leds[k] = led(k); });
   return Object.fromEntries(TOKENS.map(([k]) => [k, [cssOf(toHex(look[k]), look[k][3]), leds[k]]]));
 }
 // first edit: a Custom theme made of the current seven colours
@@ -4762,6 +4773,12 @@ function edRender() {
     rs.disabled = prefs.theme !== 'custom' || (def ? JSON.stringify(def[0]) === JSON.stringify(tv[0]) : !prefs.customTheme.tokens[tk]);
     rs.addEventListener('click', () => edResetToken(tk));
     if (pal) row.append(name, sw, led, rs); else row.append(name, sw, hx, op, rs);
+    if (TOKEN_SECTIONS[tk]) { // a section heading above this row
+      const frag = document.createDocumentFragment(), hr = document.createElement('hr'); hr.className = 'eddiv';
+      const h = document.createElement('p'); h.className = 'edsec'; h.textContent = TOKEN_SECTIONS[tk][0];
+      const note = document.createElement('p'); note.className = 'note'; note.textContent = TOKEN_SECTIONS[tk][1];
+      frag.append(hr, h, note, row); return frag;
+    }
     if (tk !== TOKEN_DIVIDER) return row;
     const frag = document.createDocumentFragment(), hr = document.createElement('hr'); hr.className = 'eddiv';
     const note = document.createElement('p'); note.className = 'note'; note.textContent = 'These follow a colour above until you change them (\u21ba makes one follow again).';
