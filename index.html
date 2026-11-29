@@ -417,7 +417,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.40'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.41'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -4403,7 +4403,11 @@ function currentTokens() {
   look.playOff = dim32(look.success); look.recOff = dim32(look.warning);
   look.keysB = look.idleB; look.side = probe('btn fn'); look.sideOn = probe('btn fn', 'aria-pressed');
   const colOf = css => { const e = document.createElement('i'); e.style.color = css; edProbeBox.append(e); const c = getComputedStyle(e).color; e.remove(); return rgbaOf(c); };
-  Object.keys(TOKEN_BASE).forEach(k => { if (k !== 'keysB') look[k] = theme[k] && theme[k][0] ? colOf(theme[k][0]) : look[TOKEN_BASE[k]]; });
+  // the colours as they really show (some come from the shared Novation colours: yellow MUTE, blue SOLO \u2026)
+  const SHOWN = { kit: 'btn pad kit', xy: 'btn pad xy', step: 'btn pad step', stepon: 'btn pad stepon', clipempty: 'btn pad clipempty', clipoff: 'btn pad clipoff',
+    mute: 'btn pad muteoff', muteOn: 'btn pad muteon', solo: 'btn pad solooff', soloOn: 'btn pad soloon', dim: 'btn pad dim', copied: 'btn pad copied', recDim: 'btn pad recwait' };
+  Object.entries(SHOWN).forEach(([k, cls]) => { look[k] = probe(cls); });
+  look.queued = probe('btn pad queued', null, 'color'); // (its blink colour)
   const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')),
     keysB: led('keyD'), side: led('fn'), sideOn: led('fnOn') };
   Object.keys(TOKEN_BASE).forEach(k => { if (k !== 'keysB') leds[k] = led(k); });
