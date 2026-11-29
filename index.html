@@ -426,7 +426,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.59';
+const APP_VERSION = 'v2.60';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4097,7 +4097,7 @@ function applyLayout() {
     b.setAttribute('aria-pressed', String(prefs.layout === 'mini' && miniView[k]));
   });
   // swapped spots: PLAY/STOP \u2194 TAP TEMPO and REC \u2194 CLICK (PLAY and REC sit in the right column, TAP and CLICK in the top row)
-  [[fnKeys.PLAY, fnKeys.TAP], [fnKeys.REC, fnKeys.CLICK], [fnKeys.MIDI, modeButtons[0]]].forEach(([a, b]) => { // (and MIDI ↔ FX)
+  [[fnKeys.PLAY, fnKeys.TAP], [fnKeys.REC, fnKeys.CLICK], [modeButtons[0], modeButtons[4]]].forEach(([a, b]) => { // (and FX ↔ MIX: MIDI, MIX, FX, SND)
     if (!a || !b) return;
     [a.style.gridRow, b.style.gridRow] = [b.style.gridRow, a.style.gridRow];
     [a.style.gridColumn, b.style.gridColumn] = [b.style.gridColumn, a.style.gridColumn];
