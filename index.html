@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.61';
+const APP_VERSION = 'v2.62';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4348,7 +4348,7 @@ const TOKENS = [
   // optional (a checkbox switches each off)
   ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'],
   // below the divider: colours that follow one of the above until you change them
-  ['kit', 'Drum kits'], ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
+  ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
   ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['allKey', 'ALL key (SND)'],
   // flashing states (a heading above the first)
   ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'],
@@ -4362,7 +4362,7 @@ const TOKEN_DIVIDER = 'column'; // a line after this one
 const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
-const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', kit: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
+const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
   mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', allKey: 'dim', recDim: 'idleB',
   actSongs: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
 const TOKEN_DEFAULT = { copied: ['#ffe14a', 13] }; // own colour until set: DUP yellow
@@ -4372,7 +4372,7 @@ const TOKEN_ROLES = { // role -> token
   pad: 'idle', keyL: 'idle', keyW: 'keys', empty: 'idle', solo: 'solo', arm: 'idle', clipoff: 'clipoff',
   clipempty: 'clipempty', // empty clip slots
   fn: 'side', fnOn: 'sideOn', // round side buttons
-  keyD: 'keysB', kit: 'kit', xy: 'xy', step: 'step', dim: 'dim', recDim: 'recDim', queuedDim: 'idleB', mute: 'mute', allDim: 'dim', allKey: 'allKey',
+  keyD: 'keysB', kit: 'idleB', xy: 'xy', step: 'step', dim: 'dim', recDim: 'recDim', queuedDim: 'idleB', mute: 'mute', allDim: 'dim', allKey: 'allKey',
   sel: 'active', hot: 'active', stepon: 'stepon', fnDown: 'active', queued: 'queued',
   rec: 'warning', warning: 'warning', // REC on, recording clips, CLEAR on
   success: 'success', // SAVE waiting for a slot
