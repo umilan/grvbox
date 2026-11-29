@@ -186,6 +186,8 @@
   .io .edrow .sw { cursor: pointer; }
   .io .edrow .sw i { position: absolute; inset: 0; pointer-events: none; }
   .io .edrow .sw { padding: 0; }
+  .io .edrow.pal { grid-template-columns: 1fr 22px 82px 24px; }
+  .io .edrow .led { font: 13px/1 ui-monospace, monospace; color: var(--screen-dim); }
   .io .edrow { position: relative; }
   .io .edrow input.rgbpick { position: absolute; width: 22px; height: 22px; opacity: 0; pointer-events: none; left: 0; top: 0; border: 0; padding: 0; }
   .lppal { position: fixed; z-index: 1000; background: #1b1b1b; border: 1px solid #444; border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
@@ -346,8 +348,9 @@
     <header><h2 id="ioTitle">Settings</h2><button type="submit" class="x" aria-label="Close">&times;</button></header>
     <div id="ioEd" hidden>
       <div class="edhead"><button type="button" id="ioEdBack">&larr; Back</button><span id="ioEdName"></span></div>
-      <p class="note">The theme's colours, as hex + opacity; every button uses one of them. Changes show at once and are kept as the <b>Custom</b> theme; the swatch opens the Launchpad palette (exact LED colours; RGB… for any colour, the Launchpad then shows the nearest one). &#8634; puts one colour back to its default.</p>
-      <div class="edrow note"><span></span><span></span><span>hex</span><span>opacity %</span><span></span></div>
+      <p class="note">The theme's colours; every button uses one of them. Changes show at once and are kept as the <b>Custom</b> theme. <b>PALETTE</b>: pick the Launchpad's own LED colours (exact on the hardware). <b>RGB</b>: any colour as hex + opacity (the Launchpad shows the nearest one). &#8634; puts one colour back to its default.</p>
+      <div class="row">Colours from <div class="hw" id="edMode" role="radiogroup" aria-label="Pick colours from"><button type="button" role="radio" data-m="palette">PALETTE</button><button type="button" role="radio" data-m="rgb">RGB</button></div></div>
+      <div class="edrow note" id="edCols"></div>
       <div id="ioEdList"></div>
       <div class="btns"><button type="button" id="ioEdReset">Reset all to defaults</button></div>
     </div>
@@ -406,7 +409,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.33'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.34'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -4349,12 +4352,16 @@ function edResetToken(tk) {
   THEMES.custom = tokenTheme(prefs.customTheme.name, prefs.customTheme.tokens); savePrefs(); applyTheme('custom'); edRender();
 }
 function edRender() {
+  const pal = (prefs.edMode || 'palette') === 'palette';
+  document.querySelectorAll('#edMode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.m === (pal ? 'palette' : 'rgb'))));
+  $io('edCols').className = `edrow note${pal ? ' pal' : ''}`;
+  $io('edCols').innerHTML = pal ? '<span></span><span></span><span>LED</span><span></span>' : '<span></span><span></span><span>hex</span><span>opacity %</span><span></span>';
   $io('ioEdName').textContent = theme.name;
   $io('ioEdReset').disabled = prefs.theme !== 'custom'; // only your own edits can be reset
   const tokens = currentTokens();
   $io('ioEdList').replaceChildren(...TOKENS.map(([tk, label]) => {
     const c = rgbaOf((() => { const e = document.createElement('i'); e.style.color = tokens[tk][0]; edProbeBox.append(e); const v = getComputedStyle(e).color; e.remove(); return v; })());
-    const row = document.createElement('div'); row.className = 'edrow';
+    const row = document.createElement('div'); row.className = `edrow${pal ? ' pal' : ''}`;
     const name = document.createElement('span'); name.textContent = label; name.title = tk;
     // the swatch opens the Launchpad palette (RGB\u2026 in it opens the system colour picker)
     const sw = document.createElement('button'); sw.type = 'button'; sw.className = 'sw'; sw.title = 'Pick a colour'; const fill = document.createElement('i');
@@ -4380,7 +4387,12 @@ function edRender() {
     hx.addEventListener('blur', () => { const h = normHex(hx.value); if (h) hx.value = h; }); // tidy to #rrggbb when you leave the field
     pick.value = toHex(c);
     pick.addEventListener('input', () => { hx.value = pick.value; commit(); });
-    sw.addEventListener('click', e => { e.stopPropagation(); openPalette(sw, tokens[tk][1], i => { hx.value = LP_PAL_FULL[i]; pick.value = LP_PAL_FULL[i]; commit(i); }, () => { try { pick.showPicker(); } catch (_) { pick.click(); } }); });
+    sw.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!pal) { try { pick.showPicker(); } catch (_) { pick.click(); } return; } // RGB mode: the system colour picker
+      openPalette(sw, tokens[tk][1], i => { hx.value = LP_PAL_FULL[i]; pick.value = LP_PAL_FULL[i]; commit(i); led.textContent = i; });
+    });
+    const led = document.createElement('span'); led.className = 'led'; led.textContent = tokens[tk][1] || 0; // palette mode: the LED colour number
     op.addEventListener('input', () => { commit(); scrubFill(op); }); show();
     scrubbable(op); scrubFill(op);
     const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'rs'; rs.innerHTML = RESET_ICON;
@@ -4388,13 +4400,14 @@ function edRender() {
     const def = edDefaults()[tk];
     rs.disabled = prefs.theme !== 'custom' || !def || JSON.stringify(def[0]) === JSON.stringify(tokens[tk][0]);
     rs.addEventListener('click', () => edResetToken(tk));
-    row.append(name, sw, hx, op, rs); return row;
+    if (pal) row.append(name, sw, led, rs); else row.append(name, sw, hx, op, rs);
+    return row;
   }));
 }
 // Launchpad palette popover: 128 colours as on the hardware; RGB\u2026 switches to the system colour picker
 let palPop = null;
 function closePalette() { if (palPop) { palPop.remove(); palPop = null; } }
-function openPalette(anchor, cur, onPick, onRgb) {
+function openPalette(anchor, cur, onPick) {
   closePalette();
   const pop = palPop = document.createElement('div'); pop.className = 'lppal'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Launchpad palette');
   const grid = document.createElement('div'); grid.className = 'cells';
@@ -4404,10 +4417,8 @@ function openPalette(anchor, cur, onPick, onRgb) {
     b.addEventListener('click', () => { onPick(i); closePalette(); });
     grid.append(b);
   });
-  const rgb = document.createElement('button'); rgb.type = 'button'; rgb.className = 'rgb'; rgb.textContent = 'RGB\u2026';
-  rgb.addEventListener('click', () => { closePalette(); onRgb(); });
-  const note = document.createElement('span'); note.textContent = 'Launchpad palette';
-  const foot = document.createElement('div'); foot.className = 'foot'; foot.append(note, rgb);
+  const note = document.createElement('span'); note.textContent = `Launchpad palette${cur !== undefined ? ` \u00b7 now ${cur}` : ''}`;
+  const foot = document.createElement('div'); foot.className = 'foot'; foot.append(note);
   pop.append(grid, foot);
   (anchor.closest('dialog') || document.body).append(pop);
   const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
@@ -4438,6 +4449,7 @@ function scrubbable(el) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('mousedown', e => e.preventDefault()); // no text selection while dragging; focus happens on release
 }
+document.querySelectorAll('#edMode button').forEach(b => b.addEventListener('click', () => { prefs.edMode = b.dataset.m; savePrefs(); closePalette(); edRender(); }));
 function edOpen(on) {
   $io('ioEd').hidden = !on; $io('ioMain').hidden = on;
   $io('ioTitle').textContent = on ? 'Theme colours' : 'Settings';
