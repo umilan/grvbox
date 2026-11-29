@@ -423,7 +423,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.55';
+const APP_VERSION = 'v2.56';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2901,15 +2901,15 @@ function toggleSavePick() {
   confirmSave();
 }
 function cancelSave() { if (saveArmed) { saveArmed = false; say('Save cancelled'); } }
-// waiting SAVE / DUP / CLEAR: any other round button cancels them (a held DUP / CLEAR stays: it's a modifier then)
+// waiting SAVE / DUP / CLEAR: any other round button cancels them, and each of the three cancels the other two
+// (a held DUP / CLEAR stays: it's a modifier then)
 grid.addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('.btn');
-  if (!b || b.classList.contains('pad') || [fnKeys.SAVE, fnKeys.DUP, fnKeys.CLEAR].includes(b)) return;
-  const out = [];
-  if (saveArmed && !saveConfirmT) { saveArmed = false; out.push('SAVE'); }
-  const dup = fnKeys.DUP, clr = fnKeys.CLEAR;
-  if (dup && !dup.classList.contains('down') && (dup.getAttribute('aria-pressed') === 'true' || clipboard || mods.dup)) { clipboard = null; dup._unlatch && dup._unlatch(); mods.dup = false; out.push('DUP'); }
-  if (clr && !clr.classList.contains('down') && (clr.getAttribute('aria-pressed') === 'true' || mods.clear)) { clr._unlatch && clr._unlatch(); mods.clear = false; out.push('CLEAR'); }
+  if (!b || b.classList.contains('pad')) return;
+  const out = [], dup = fnKeys.DUP, clr = fnKeys.CLEAR;
+  if (b !== fnKeys.SAVE && saveArmed && !saveConfirmT) { saveArmed = false; out.push('SAVE'); }
+  if (b !== dup && dup && !dup.classList.contains('down') && (dup.getAttribute('aria-pressed') === 'true' || clipboard || mods.dup)) { clipboard = null; dup._unlatch && dup._unlatch(); mods.dup = false; out.push('DUP'); }
+  if (b !== clr && clr && !clr.classList.contains('down') && (clr.getAttribute('aria-pressed') === 'true' || mods.clear)) { clr._unlatch && clr._unlatch(); mods.clear = false; out.push('CLEAR'); }
   if (out.length) { pendingUnlatch = null; document.documentElement.classList.remove('clearing', 'duping'); say(`${out.join(' / ')} cancelled`); render(); }
 }, true);
 // confirmation: SAVE flashes at four times the tempo for one bar, then goes back to idle
