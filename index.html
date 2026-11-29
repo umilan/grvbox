@@ -417,7 +417,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.37'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.38'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -427,7 +427,13 @@ const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
 // SND page 2 sliders: ATTACK, DECAY (hyperbolic, top = hold), CUTOFF, RESONANCE, GAIN (drive), VOLUME.
 // Column \u2192 index in a sound's L array. L[8] = new decay, L[9] = gain; L[2], L[3], L[6] (old sustain, release,
 // punch) stay as the preset's hidden character, so saved songs keep sounding the same.
-const SND_COLS = [0, 8, 4, 10, 5, 9, 7, 11]; // + L[10] = HIGH PASS (v2.25), L[11] = GLIDE (v2.26)
+const SND_COLS = [0, 8, 4, 10, 5, 9, 7, 11];
+// a picked preset's levels; with KEEP SND SETTINGS (grid settings) the SND page sliders keep the values of the sound before
+function presetL(i, oldL) {
+  const L = [...PRESETS[i].L];
+  if (prefs.keepSnd && oldL) SND_COLS.forEach(k => { L[k] = sndVal(oldL, k); });
+  return L;
+} // + L[10] = HIGH PASS (v2.25), L[11] = GLIDE (v2.26)
 const SND_NAMES = { 0: 'ATTACK', 8: 'DECAY', 4: 'CUTOFF', 10: 'HIGH\nPASS', 5: 'RESO-\nNANCE', 9: 'GAIN', 7: 'VOLUME', 11: 'GLIDE' };
 const SND_PARAMS = [...Array(12)].map((_, i) => SND_NAMES[i] || ''); // by L index
 // value of a slider: sounds made before v2.23 have no L[8] / L[9]: decay from the old decay + sustain, gain off
@@ -931,6 +937,7 @@ const PREFS_KEY = 'groovebox-prefs';
 // row 3: new-song template (sounds, kits, loops, FX, mix, ARP, tempo of the current song; clips left out)
 PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-song template' };
 PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New songs use the built-in setup again' };
+PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND sliders (attack, decay, filters, gain, volume, glide) when picking another sound' };
 PREFS[63] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
 const prefs = { flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
@@ -1556,7 +1563,7 @@ function applyAuto(ti, a) {
   if (SOUND_AUTO.has(a.k)) {
     if (a.k === 'kit') { tr.kit = buildKit(KITS[a.v]); tr.kitName = KITS[a.v].n; tr.split = true; }
     else if (a.k === 'pre') {
-      const snd = { preset: a.v, L: [...PRESETS[a.v].L] };
+      const snd = { preset: a.v, L: presetL(a.v, a.pc >= 0 ? (tr.kit[a.pc] || tr).L : tr.L) };
       if (a.pc >= 0) tr.kit[a.pc] = snd; else { tr.preset = snd.preset; tr.L = snd.L; }
     } else {
       const snd = a.pc >= 0 ? (tr.kit[a.pc] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
@@ -3124,11 +3131,11 @@ function padDown(r, c) {
           if (tr.loop >= 0) { tr.loop = -1; stopLoop(tr); } // a sound and a loop are exclusive
           const i = sl.i;
           if (tr.split) {
-            tr.kit[tr.kitSel] = { preset: i, L: [...PRESETS[i].L] };
+            tr.kit[tr.kitSel] = { preset: i, L: presetL(i, soundFor(tr, tr.kitSel).L) };
             recordAuto(curTrack, { k: 'pre', v: i, pc: tr.kitSel });
             say(`${NAMES[tr.kitSel]} · ${pName(i)}`);
           } else {
-            tr.preset = i; tr.L = [...PRESETS[i].L];
+            tr.preset = i; tr.L = presetL(i, tr.L);
             recordAuto(curTrack, { k: 'pre', v: i, pc: -1 });
             say(`${labelOf(trackButtons[curTrack])} · ${pName(i)}`);
           }
