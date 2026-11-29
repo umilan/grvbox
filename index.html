@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.64';
+const APP_VERSION = 'v2.65';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1074,7 +1074,8 @@ const PREFS = [
   { key: 'recWait', label: 'REC\nWAITS', name: 'REC while stopped waits for your first note' },
   { key: 'clockOut', label: 'CLOCK\nOUT', name: 'MIDI clock out' },
   { key: 'clockIn', label: 'CLOCK\nIN', name: 'MIDI clock in (follow an external tempo)' },
-  null, null,
+  { key: 'stopRow', label: 'STOP\nROW', name: 'CLIPS page: a STOP pad per track under the clip slots' },
+  null,
   // row 2: XY pad smoothing as a 4-step slider (0 = off)
   { key: 'smoothLvl', value: 0, label: 'SMOOTH\nOFF', name: 'XY smoothing off' },
   { key: 'smoothLvl', value: 1, label: 'LOW', name: 'XY smoothing low' },
@@ -2268,7 +2269,9 @@ function say(t) {
 // LP MINI hides the top pad row, so on the CLIPS page the clip slots move up one row:
 // visible rows show slots 1–5, then MUTE and SOLO
 const isMini = () => prefs.layout === 'mini';
-const clipRow = r => isMini() && !page2 && !miniView.up ? (r <= 3 ? r - 1 : r) : r;
+// STOP ROW off (grid settings, the default): the 4 slot rows sit right above the scenes (rows 2–5; the top row is empty)
+const clipRow = r => !page2 && !prefs.stopRow ? (r === 0 ? -1 : r <= 4 ? r - 1 : r)
+  : isMini() && !page2 && !miniView.up ? (r <= 3 ? r - 1 : r) : r;
 // LP MINI has 7 tracks: track 8 is hidden and silent
 const trackOff = i => false; // (LP MINI had 7 tracks before v2.29)
 // SND little keyboard's ALL button: where the high C was; LP MINI hides that column, so it sits in the gap above the low C
@@ -3292,6 +3295,7 @@ function padDesc(r, c) {
     case 2: { // CLIP/SEQ
       if (!page2 || r < 2) { // step edit and loop edit preview clip slots 1–2
         r = clipRow(r);
+        if (r < 0) return { tone: 'off' };
         // column = track (lines up with 1–8): rows 1–4 clip slots, 5 STOP per track, 6 scenes, 7–8 a keyboard
         if (!page2 && r >= 6) return clipsKeyDesc(r, c);
         if (!page2 && r === 4) return stopDesc(c);
@@ -3585,6 +3589,7 @@ function padDown(r, c) {
     case 2: {
       if (!page2 || r < 2) {
         r = clipRow(r);
+        if (r < 0) break;
         if (r >= 6) { // keyboard: plays (and records into) the selected track
           const n = clipsKeyNote(r, c); if (n === null) break;
           info.v = liveVoice(curTrack, n, AC.currentTime); info.rec = recordOn(curTrack, n); tr.last = n; break;
