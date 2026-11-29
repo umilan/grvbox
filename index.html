@@ -423,7 +423,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.53';
+const APP_VERSION = 'v2.54';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2274,7 +2274,7 @@ function octKey(r, c) {
   else if (activeMode === 1 && !page2) kb = !isLoopTrack(tr);          // SND keyboard
   return kb ? (c === 0 ? -1 : 1) : 0;
 }
-function selectTrack(i) { if (trackOff(i)) return say('Track 8 is not available on LP MINI'); curTrack = i; releaseAll(); render(); }
+function selectTrack(i) { if (trackOff(i)) return say('Track 8 is not available on LP MINI'); curTrack = i; sndTab = null; /* SND opens on the tab of this track's sound */ releaseAll(); render(); }
 // ← → transpose the KEYS page by semitones (±12)
 function shiftTrans(d) {
   // on CLIPS: ← → shorten / lengthen the selected track's clip by one step
