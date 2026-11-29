@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.63';
+const APP_VERSION = 'v2.64';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -888,6 +888,7 @@ DEMOS[1].data = JSON.stringify(projectState());
 let curTrack = 0;     // T1–T4
 let activeMode = 3;   // 0 FX/EDIT, 1 INST/SND, 2 CLIP/SEQ, 3 KEY/FRET
 let page2 = false;    // pressing the active section key again
+const mainPage2 = i => i === 0; // FX opens on its effect settings (EDIT); FX again = pick effects
 let settings = false; // click settings page (hold CLICK)
 let appSettings = false; // SETTINGS page (top-right corner button)
 let projPage = false;    // projects page: 'load' (A) or 'save' (B)
@@ -2244,7 +2245,7 @@ for (let r = 0; r < 10; r++) {
       });
       b.addEventListener('keydown', e => {
         const st = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-        if (st) { e.preventDefault(); activeMode = (i + st + 5) % 5; page2 = false; releaseAll(); render(); modeButtons[activeMode].focus(); }
+        if (st) { e.preventDefault(); activeMode = (i + st + 5) % 5; page2 = mainPage2(activeMode); releaseAll(); render(); modeButtons[activeMode].focus(); }
       });
       modeButtons[i] = b;
     } else {
@@ -3972,18 +3973,18 @@ function pickSection(i) {
   // returning to the page you came from; another section key goes to that section
   if (settings || appSettings || projPage || midiPage) {
     settings = false; appSettings = false; projPage = false; midiPage = false;
-    if (i !== activeMode) { activeMode = i; page2 = false; }
+    if (i !== activeMode) { activeMode = i; page2 = mainPage2(i); }
     releaseAll(); render(); say(`${MODES[activeMode]} · ${PAGE_NAMES[activeMode][page2 ? 1 : 0]}`); return;
   }
   if (xyPad && i === activeMode) { xyPad = false; xyPick = null; releaseAll(); render(); say('XY pad off · back to effect settings'); return; }
-  if (i === activeMode) page2 = !page2; else { activeMode = i; page2 = false; }
+  if (i === activeMode) page2 = !page2; else { activeMode = i; page2 = mainPage2(i); }
   releaseAll(); render();
 }
 function openMidi() { midiOutPage = midiPage ? !midiOutPage : true; /* MIDI opens on ARP & LATCH; tap again for input routing */ midiPage = true; appSettings = false; projPage = false; settings = false; releaseAll(); startMidi(); render(); }
 function renderModes() {
   modeButtons.forEach((m, j) => {
     m.setAttribute('aria-checked', String(j === activeMode && !appSettings && !projPage && !midiPage));
-    m.classList.toggle('bright', page2 && j === activeMode && !appSettings && !projPage && !midiPage);
+    m.classList.toggle('bright', page2 !== mainPage2(j) && j === activeMode && !appSettings && !projPage && !midiPage);
     m.tabIndex = j === activeMode ? 0 : -1;
   });
 }
