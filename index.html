@@ -396,7 +396,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.24'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.25'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -406,11 +406,11 @@ const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
 // SND page 2 sliders: ATTACK, DECAY (hyperbolic, top = hold), CUTOFF, RESONANCE, GAIN (drive), VOLUME.
 // Column \u2192 index in a sound's L array. L[8] = new decay, L[9] = gain; L[2], L[3], L[6] (old sustain, release,
 // punch) stay as the preset's hidden character, so saved songs keep sounding the same.
-const SND_COLS = [0, 8, 4, 5, 9, 7];
-const SND_NAMES = { 0: 'ATTACK', 8: 'DECAY', 4: 'CUTOFF', 5: 'RESO-\nNANCE', 9: 'GAIN', 7: 'VOLUME' };
-const SND_PARAMS = [...Array(10)].map((_, i) => SND_NAMES[i] || ''); // by L index
+const SND_COLS = [0, 8, 4, 10, 5, 9, 7]; // + L[10] = HIGH PASS (v2.25)
+const SND_NAMES = { 0: 'ATTACK', 8: 'DECAY', 4: 'CUTOFF', 10: 'HIGH\nPASS', 5: 'RESO-\nNANCE', 9: 'GAIN', 7: 'VOLUME' };
+const SND_PARAMS = [...Array(11)].map((_, i) => SND_NAMES[i] || ''); // by L index
 // value of a slider: sounds made before v2.23 have no L[8] / L[9]: decay from the old decay + sustain, gain off
-const sndVal = (L, i) => L[i] !== undefined ? L[i] : i === 8 ? (L[2] >= 4 ? 7 : Math.min(6, L[1])) : i === 9 ? 0 : 0;
+const sndVal = (L, i) => L[i] !== undefined ? L[i] : i === 8 ? (L[2] >= 4 ? 7 : Math.min(6, L[1])) : i === 9 || i === 10 ? 0 : 0;
 const MAP = {
   a: l => [0, .005, .01, .03, .08, .2, .5, 1.2][l],
   d: l => [.03, .06, .1, .18, .3, .5, .9, 1.6][l],
@@ -421,6 +421,7 @@ const MAP = {
   punch: l => [0, 2, 5, 9, 14, 20, 28, 36][l],
   dec: l => [.06, .12, .22, .4, .7, 1.2, 2.2][l], // 7 = hold while the note is held
   gain: l => [0, 1.5, 2.5, 4, 6, 9, 14, 22][l],
+  hp: l => [0, 40, 80, 150, 300, 600, 1200, 2400][l], // 0 = off
   vol: l => (l + 1) / 8,
 };
 
@@ -1175,7 +1176,11 @@ function voiceSynth(ti, note, t, vel = 1) {
   // GAIN: soft saturation before the filter (off at the bottom)
   let into = filt;
   if (gainK) { const sh = c.createWaveShaper(); sh.curve = driveCurve(gainK); sh.oversample = '2x'; sh.connect(filt); into = sh; }
-  filt.connect(amp).connect(bus[ti].input);
+  // HIGH PASS after the main filter (off at the bottom)
+  const hpF = MAP.hp(sndVal(L, 10));
+  if (hpF) { const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = hpF; hp.Q.value = .7; filt.connect(hp).connect(amp); }
+  else filt.connect(amp);
+  amp.connect(bus[ti].input);
   const srcs = [];
   if (P.w !== 'noise') {
     const g = c.createGain();
@@ -2903,7 +2908,7 @@ function padDesc(r, c) {
       const L = soundFor(tr, tr.kitSel).L, lvl = 7 - r, li = SND_COLS[c];
       if (li === undefined) return { tone: 'off' };
       const dot = activeAuto(curTrack).some(a => a.k === 'sp' && a.i === li) ? ' •' : '';
-      const val = v => li === 8 && v === 7 ? 'HOLD' : li === 9 && v === 0 ? 'OFF' : sliderPct(v);
+      const val = v => li === 8 && v === 7 ? 'HOLD' : (li === 9 || li === 10) && v === 0 ? 'OFF' : li === 10 ? (MAP.hp(v) >= 1000 ? `${MAP.hp(v) / 1000}k` : `${MAP.hp(v)}`) : sliderPct(v);
       // every pad shows the value it sets; the name sits on the bottom (lowest) pad
       return { label: lvl === 0 ? `${SND_PARAMS[li]}${dot}\n${val(0)}` : `${val(lvl)}`, tone: lvl <= sndVal(L, li) ? 'sel' : 'white' };
     }
@@ -3111,7 +3116,7 @@ function padDown(r, c) {
         const snd = tr.split ? (tr.kit[tr.kitSel] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
         snd.L[li] = 7 - r;
         recordAuto(curTrack, { k: 'sp', i: li, v: 7 - r, pc: tr.split ? tr.kitSel : -1 });
-        say(`${tr.split ? NAMES[tr.kitSel] + ' · ' : ''}${SND_PARAMS[li].replace('-\n', '')} ${li === 8 && r === 0 ? 'HOLD' : li === 9 && r === 7 ? 'OFF' : `${8 - r}/8`}`); // sliders only change the sound, no preview note
+        say(`${tr.split ? NAMES[tr.kitSel] + ' · ' : ''}${SND_PARAMS[li].replace('-\n', '').replace('\n', ' ')} ${li === 8 && r === 0 ? 'HOLD' : (li === 9 || li === 10) && r === 7 ? 'OFF' : li === 10 ? `${MAP.hp(7 - r)} Hz` : `${8 - r}/8`}`); // sliders only change the sound, no preview note
       }
       break;
     }
