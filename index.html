@@ -396,7 +396,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.26'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.27'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -1406,7 +1406,13 @@ function stopPlay() {
   playing = false; clearInterval(timer); curStep = -1; visQ.length = 0;
   S.tracks.forEach(stopLoop);
   S.tracks.forEach(t => { if (t.queued !== null && t.queued !== 'stop') { t.active = t.queued; t.stopped = false; } t.queued = null; });
-  S.tracks.forEach(t => { if (t._ap) t._ap.nextT = 0; }); arpTimer(); // held / latched arps keep going on their own clock
+  S.tracks.forEach(t => { // STOP also lets go of latched notes (arp, repeat, sustained); keys still held keep playing
+    const a = t._ap;
+    if (!a) return;
+    a.nextT = 0;
+    if (t.latch) { a.held = []; a.down = 0; a.sus.forEach(v => v.stop(AC.currentTime)); a.sus = []; }
+  });
+  arpTimer();
   freeBlink(); syncFnKeys(); render();
 }
 function schedule() {
