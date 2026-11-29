@@ -374,6 +374,7 @@
       </div>
       <div class="row">Colours <span class="themepick"><select id="ioTheme" aria-label="Colours"></select><button type="button" id="ioThemeEdit">Edit</button></span></div>
       <label class="row check"><input type="checkbox" id="ioOtherNotes"> Show other tracks' notes on the keys (KEYS and step edit)</label>
+      <label class="row check"><input type="checkbox" id="ioSplit"> Launchpad and screen show their own pages (e.g. KEYS on the Launchpad, CLIPS on screen)</label>
       <p class="note">The layout is picked automatically when a Launchpad is connected. Each theme also sets the Launchpad LED colours.</p>
     </section>
     <section>
@@ -417,7 +418,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.41'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.42'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -937,6 +938,7 @@ const PREFS_KEY = 'groovebox-prefs';
 // row 3: new-song template (sounds, kits, loops, FX, mix, ARP, tempo of the current song; clips left out)
 PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-song template' };
 PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New songs use the built-in setup again' };
+PREFS[19] = { key: 'splitViews', label: 'SPLIT\nVIEWS', name: 'Launchpad and screen show their own pages' };
 PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND sliders (attack, decay, filters, gain, volume, glide) when picking another sound' };
 PREFS[55] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
 const prefs = { flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
@@ -2273,6 +2275,7 @@ function prefsDown(r, c) {
   if (p.value !== undefined) { prefs[p.key] = p.value; savePrefs(); say(p.name); return; }
   prefs[p.key] = !prefs[p.key];
   savePrefs();
+  if (p.key === 'splitViews') { syncSplit(); const cb = document.getElementById('ioSplit'); if (cb) cb.checked = !!prefs.splitViews; }
   say(`${p.name} ${prefs[p.key] ? 'on' : 'off'}`);
 }
 /* ---------- PROJECTS (A): 48 slots, saved to your claude.ai account when signed in, else this browser ---------- */
@@ -3916,7 +3919,28 @@ function hwId(gr, gc) {
   return R * 10 + C;
 }
 const lpIsPad = id => id >= 11 && id <= 88 && id % 10 >= 1 && id % 10 <= 8;
+/* ---------- SPLIT VIEWS: the Launchpad keeps its own page (section, page 2, overlays) apart from the screen ----------
+   Both surfaces share the same grid buttons: for the Launchpad the app switches to its page, renders, reads the LEDs
+   or handles the press, then switches back and renders the screen's page again, all in one go (nothing flickers). */
+let lpView = null; // the Launchpad's page while SPLIT VIEWS is on
+const getView = () => ({ activeMode, page2, settings, appSettings, projPage, xyPad, midiPage, midiOutPage, xyPick, sndTab, projBank, projTarget });
+function setView(v) { ({ activeMode, page2, settings, appSettings, projPage, xyPad, midiPage, midiOutPage, xyPick, sndTab, projBank, projTarget } = v); }
+function syncSplit() { lpView = prefs.splitViews ? getView() : null; render(); }
+let inLpView = false;
+function inLP(fn) {
+  if (!lpView || inLpView) return fn();
+  const web = getView(), st = window.setTimeout;
+  setView(lpView); inLpView = true;
+  // timers started on the Launchpad's page (holds, flashes) also run on it
+  window.setTimeout = (f, ms, ...a) => st(() => { inLP(() => typeof f === 'function' ? f(...a) : 0); render(); }, ms);
+  try { return fn(); } finally { window.setTimeout = st; inLpView = false; lpView = getView(); setView(web); }
+}
 function lpPress(id, down) {
+  if (!lpView) return lpPressRaw(id, down);
+  inLP(() => { render(); lpPressRaw(id, down); });
+  render(); // back to the screen's page
+}
+function lpPressRaw(id, down) {
   if (!lpByHw.size) applyLayout();
   if (down) audio();
   const el = lpByHw.get(id) || (id >= 1 && id <= 8 && lpByHw.get(100 + id)) || (id >= 101 && id <= 108 && lpByHw.get(id - 100));
@@ -4272,8 +4296,14 @@ function roundTint() {
 function lpPaint() {
   if (!lpOut || lpTesting) return;
   try {
+    let cols = null;
+    if (lpView) { // SPLIT VIEWS: read the LEDs from the Launchpad's own page
+      cols = new Map();
+      inLP(() => { render(); lpByHw.forEach((el, id) => cols.set(id, lpColor(el))); });
+      render();
+    }
     lpByHw.forEach((el, id) => {
-      const col = lpColor(el);
+      const col = cols ? cols.get(id) : lpColor(el);
       if (lpLeds.get(id) === col) return;
       lpLeds.set(id, col);
       lpOut.send([lpIsPad(id) ? 0x90 : 0xb0, id, lpDimmed(col)]);
@@ -4282,6 +4312,7 @@ function lpPaint() {
   } catch (e) { if (lpDiag.err !== e.message) { lpDiag.err = e.message; ioLpDiag(); } lpLeds.clear(); } // keep trying
 }
 setInterval(lpPaint, 50);
+setTimeout(() => { if (prefs.splitViews) syncSplit(); }, 0);
 addEventListener('pagehide', () => { if (lpOut) try { lpByHw.forEach((el, id) => lpOut.send([lpIsPad(id) ? 0x90 : 0xb0, id, 0])); } catch (e) {} });
 
 /* ---------- Audio & MIDI settings (I/O button in the top bar): a normal dialog, not on the grid ---------- */
@@ -4557,6 +4588,8 @@ function edOpen(on) {
 }
 $io('ioThemeEdit').addEventListener('click', () => edOpen(true));
 $io('ioOtherNotes').checked = !!prefs.otherNotes;
+$io('ioSplit').checked = !!prefs.splitViews;
+$io('ioSplit').addEventListener('change', e => { prefs.splitViews = e.target.checked; savePrefs(); syncSplit(); say(prefs.splitViews ? 'Launchpad and screen now have their own pages' : 'Launchpad follows the screen again'); });
 $io('ioOtherNotes').addEventListener('change', e => { prefs.otherNotes = e.target.checked; savePrefs(); if (appSettings) render(); });
 $io('ioEdBack').addEventListener('click', () => edOpen(false));
 $io('ioEdInfo').addEventListener('click', () => { const n = $io('ioEdNote'); n.hidden = !n.hidden; $io('ioEdInfo').setAttribute('aria-expanded', String(!n.hidden)); });
