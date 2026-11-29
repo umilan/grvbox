@@ -420,7 +420,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.45'; // shown in the grid's top-left corner; bumped with every change
+const APP_VERSION = 'v2.46'; // shown in the grid's top-left corner; bumped with every change
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -3226,6 +3226,7 @@ function padDown(r, c) {
           const k = miniKey(r, c);
           if (tr.split) tr.kitSel = k % 12;
           info.v = liveVoice(curTrack, 12 * (S.oct + 2) + k, AC.currentTime); // follows ↓ ↑ (octave 2 = C3)
+          info.rec = recordOn(curTrack, 12 * (S.oct + 2) + k); // REC records these too
         }
       } else {
         const li = SND_COLS[c], topR = isMini() ? 1 : 0;
@@ -3432,7 +3433,8 @@ function padDown(r, c) {
         const n = pianoNote(r - L.kbStart, c, L.pairs, L.base);
         info.v = liveVoice(curTrack, n, AC.currentTime);
         tr.last = n;
-        if (tr.sel >= 0) {
+        if (S.rec && (playing || S.recArm)) info.rec = recordOn(curTrack, n); // recording: the keys record live (even with a step selected)
+        else if (tr.sel >= 0) {
           commit();
           ensureClip(tr);
           const cl = tr.clips[tr.active];
@@ -3601,7 +3603,7 @@ document.addEventListener('keydown', e => {
     render();
   }
   // REC off: the computer keyboard only plays live. REC on + a selected step: the key adds or removes that note in the step
-  const stepEdit = S.rec && ownTrack && activeMode === 2 && page2 && tr.sel >= 0;
+  const stepEdit = S.rec && !playing && !S.recArm && ownTrack && activeMode === 2 && page2 && tr.sel >= 0; // while recording, keys record live
   if (stepEdit) {
     commit();
     ensureClip(tr);
