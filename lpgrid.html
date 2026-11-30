@@ -483,7 +483,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.97';
+const APP_VERSION = 'v2.98';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4117,7 +4117,7 @@ function renderPads() {
     if (tone !== 'white') b.classList.add(tone);
     b.classList.toggle('faded', !!d.faded);
     b.classList.toggle('multi', !!d.multi); // several lines (a step's notes): smaller text
-    b.classList.toggle('ktdet', ktNotes.size > 0 && activeMode === 3 && !settings && !appSettings && !projPage && !midiPage && !xyPad && ktNotes.has(keysNote(r, c))); // detected by keytones
+    b.classList.toggle('ktdet', ktNotes.size > 0 && activeMode === 3 && !settings && !appSettings && !projPage && !midiPage && !xyPad && (!kitKeys() || r >= 6) && ktNotes.has(keysNote(r, c))); // detected by keytones (kit / loop tracks: only on the keyboard rows, not the drum or slice pads)
     b.classList.toggle('colhl', !!d.hl && !tokOff('column'));
     if (b.textContent !== (d.label || '')) b.textContent = d.label || '';
     const inactive = d.tone === 'off' || d.tone === 'gap';
