@@ -434,7 +434,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.88';
+const APP_VERSION = 'v2.89';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2521,7 +2521,7 @@ const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
 const TPL_KEY = 'groovebox-template';
 function songTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
-const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden)
+const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r === 5 ? 6 : r === 6 ? 5 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden); PRO: the detection row sits next to the bottom too
 function prefsDesc(r, c) {
   const p = prefAt(r, c);
   if (!p) return { tone: 'off' };
