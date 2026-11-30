@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.76';
+const APP_VERSION = 'v2.77';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -3695,6 +3695,15 @@ function padDown(r, c) {
       } else if (r < stepLayout(tr.clips[tr.active]).kbStart) {
         const s = (r - 2) * 8 + c;
         if (mods.dup || (clipboard && clipboard.kind === 'step')) { stepDup(tr, s, info); break; } // DUP: copy a step, paint it onto others
+        if (mods.clear) { // CLEAR + tap (or swipe over) steps: every note and automation on that step goes
+          fnKeys.CLEAR._markUsed?.();
+          const cl = tr.clips[tr.active];
+          if (!cl || !(cl.notes.some(n => n.s === s) || (cl.auto || []).some(a => a.s === s))) { say(`Step ${s + 1} is already empty`); break; }
+          commit();
+          cl.notes = cl.notes.filter(n => n.s !== s); cl.auto = (cl.auto || []).filter(a => a.s !== s);
+          if (tr.sel === s) tr.sel = -1;
+          say(`Step ${s + 1} cleared`); break;
+        }
         // hold a step pad = the clip ends there (works past the current end too)
         info.hold = setTimeout(() => {
           info.held = true;
