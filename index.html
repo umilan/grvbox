@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.79';
+const APP_VERSION = 'v2.80';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2350,6 +2350,10 @@ function sndSlot(r, c) {
   return k < SND_TABS[t].length ? { kind: 'preset', i: SND_TABS[t][k] } : { kind: 'none' };
 }
 const isAllPad = (r, c) => r === 7 && c === 7;
+// step editor on a drum kit: the black-key gap between D# and F# = ONE NOTE (show and edit only the note you picked last)
+const oneNotePad = (tr, L, r, c) => tr.split && !isLoopTrack(tr) && L.kbStart === 6 && r === 6 && c === 3;
+const oneNoteOn = tr => !!(tr.split && tr.seqOne);
+const sameNote = (tr, n) => ((n % 12) + 12) % 12 === ((tr.last % 12) + 12) % 12;
 // LP MINI (no arrow buttons): the empty spots above the low and high C of a keyboard change the octave (\u2193 / \u2191)
 function octKey(r, c) {
   if (!isMini() || r !== 6 || (c !== 0 && c !== 7) || settings || appSettings || projPage || midiPage || xyPad) return 0;
@@ -3378,7 +3382,7 @@ function padDesc(r, c) {
       if (r < L.kbStart) { // steps, 8 per row from row 3; pads past the clip's end are dark (hold one to extend)
         const s = (r - 2) * 8 + c;
         if (s >= L.len) return { label: '', tone: 'stepout' };
-        const notes = cl ? cl.notes.filter(n => n.s === s) : [];
+        const notes = cl ? cl.notes.filter(n => n.s === s && (!oneNoteOn(tr) || sameNote(tr, n.n))) : [];
         const auto = cl && (cl.auto || []).some(a => a.s === s); // • = FX automation on this step
         const lab = (notes.length ? noteName(notes[0].n) + (notes.length > 1 ? '+' : '') : `${s + 1}`) + (auto ? ' •' : ''); // step numbers run through the whole clip (1 … 32)
         const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s && !tokOff('playhead') ? 'seqhead' : notes.length || auto ? 'stepon' : 'step';
@@ -3386,8 +3390,10 @@ function padDesc(r, c) {
           return { label: lab, tone: selBlink ? 'copied' : state }; // the copied step blinks green
         return { label: lab, tone: tr.sel === s && selBlink ? 'stepsel' : state }; // selected step blinks
       }
+      if (oneNotePad(tr, L, r, c)) return { label: tr.seqOne ? 'ONE NOTE\nON' : 'ONE\nNOTE', tone: 'octkey' }; // black, like the OCT keys
       const n = pianoNote(r - L.kbStart, c, L.pairs, L.base); // one-octave keyboard at the bottom
       if (n === null) return { tone: 'gap' };
+      if (oneNoteOn(tr)) return { label: noteName(n), tone: sameNote(tr, n) ? 'sel' : ((r - L.kbStart) % 2 === 0 ? 'dark' : 'keywhite') }; // the note being shown
       const inStep = cl && tr.sel >= 0 && cl.notes.some(x => x.s === tr.sel && x.n === n);
       return { label: noteName(n), tone: inStep ? 'sel' : ((r - L.kbStart) % 2 === 0 ? 'dark' : 'keywhite') };
     }
@@ -3716,9 +3722,10 @@ function padDown(r, c) {
         if (mods.clear) { // CLEAR + tap (or swipe over) steps: every note and automation on that step goes
           fnKeys.CLEAR._markUsed?.();
           const cl = tr.clips[tr.active];
-          if (!cl || !(cl.notes.some(n => n.s === s) || (cl.auto || []).some(a => a.s === s))) { say(`Step ${s + 1} is already empty`); break; }
+          const one = oneNoteOn(tr), hit = n => n.s === s && (!one || sameNote(tr, n.n)); // ONE NOTE: only that note goes
+          if (!cl || !(cl.notes.some(hit) || (!one && (cl.auto || []).some(a => a.s === s)))) { say(`Step ${s + 1} is already empty`); break; }
           commit();
-          cl.notes = cl.notes.filter(n => n.s !== s); cl.auto = (cl.auto || []).filter(a => a.s !== s);
+          cl.notes = cl.notes.filter(n => !hit(n)); if (!one) cl.auto = (cl.auto || []).filter(a => a.s !== s);
           if (tr.sel === s) tr.sel = -1;
           say(`Step ${s + 1} cleared`); break;
         }
@@ -3737,14 +3744,24 @@ function padDown(r, c) {
           if (s >= clipLen(tr.clips[tr.active])) return say('Past the clip end \u00b7 hold a pad to set the length there');
           commit();
           ensureClip(tr);
-          const cl = tr.clips[tr.active], has = cl.notes.some(n => n.s === s);
+          const cl = tr.clips[tr.active];
+          if (oneNoteOn(tr)) { // ONE NOTE: a tap adds or removes just that note on the step
+            const i = cl.notes.findIndex(n => n.s === s && sameNote(tr, n.n));
+            if (i >= 0) cl.notes.splice(i, 1);
+            else { cl.notes.push({ s, n: tr.last, len: 1 }); voice(curTrack, tr.last, AC.currentTime).stop(AC.currentTime + .2); }
+            return;
+          }
+          const has = cl.notes.some(n => n.s === s);
           if (!has) { cl.notes.push({ s, n: tr.last, len: 1 }); tr.sel = s; voice(curTrack, tr.last, AC.currentTime).stop(AC.currentTime + .2); }
           else if (tr.sel !== s) tr.sel = s;
           else { cl.notes = cl.notes.filter(n => n.s !== s); cl.auto = (cl.auto || []).filter(a => a.s !== s); say(`Step ${s + 1} cleared`); }
         };
       } else {
         const L = stepLayout(tr.clips[tr.active]);
+        if (oneNotePad(tr, L, r, c)) { tr.seqOne = !tr.seqOne; tr.sel = -1; say(tr.seqOne ? `ONE NOTE \u00b7 only ${noteName(tr.last)}: pick another key to switch, tap steps to add / remove it` : 'ONE NOTE off \u00b7 all notes'); break; }
         const n = pianoNote(r - L.kbStart, c, L.pairs, L.base);
+        if (n === null) break;
+        if (oneNoteOn(tr)) { info.v = liveVoice(curTrack, n, AC.currentTime); tr.last = n; if (S.rec && (playing || S.recArm)) info.rec = recordOn(curTrack, n); break; }
         info.v = liveVoice(curTrack, n, AC.currentTime);
         tr.last = n;
         if (S.rec && (playing || S.recArm)) info.rec = recordOn(curTrack, n); // recording: the keys record live (even with a step selected)
