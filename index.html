@@ -301,6 +301,8 @@
   .btn.pad.tab { background: var(--tab, var(--key-dark)); color: var(--tab-ink, var(--key-dark-ink)); }
   .btn.pad.tabon { background: var(--tab-on, var(--sel)); color: var(--tab-on-ink, var(--sel-ink)); font-weight: 600; }
   .btn.pad.sel { background: var(--sel); color: var(--sel-ink); font-weight: 500; }
+  .btn.pad.seqhead { background: var(--seq-head, var(--playhead, var(--sel))); color: var(--seq-head-ink, var(--playhead-ink, var(--sel-ink))); }
+  .btn.pad.stepsel { background: var(--step-sel, var(--sel)); color: var(--step-sel-ink, var(--sel-ink)); font-weight: 500; }
   .btn.pad.hot { background: var(--hot); color: var(--hot-ink); font-weight: 500; }
   .btn.pad.rec { background: var(--rec); color: var(--rec-ink); font-weight: 600; }
   .btn.pad.recwait { background: var(--rec-dim); color: var(--rec-dim-ink); font-weight: 600; }
@@ -427,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.72';
+const APP_VERSION = 'v2.73';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2906,8 +2908,8 @@ function loopEditDesc(tr, r, c) {
     const on = cl && cl.notes.some(n => n.s === s);
     const auto = cl && (cl.auto || []).some(a => a.s === s);
     const lab = `${s + 1}${auto ? ' \u2022' : ''}`;
-    const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % len === s && !tokOff('playhead') ? 'playhead' : on ? 'stepon' : 'step';
-    return { label: lab, tone: tr.sel === s ? blinkTone(state) : state }; // selected step blinks
+    const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % len === s && !tokOff('playhead') ? 'seqhead' : on ? 'stepon' : 'step';
+    return { label: lab, tone: tr.sel === s && selBlink ? 'stepsel' : state }; // selected step blinks
   }
   // faders like MIX / FX: lit up to the chosen value; the first pad carries the name
   const key = LP_KEYS[r - 2 - LOOP_STEP_ROWS], o = LP_OPTS[key], cur = lpOf(tr)[key];
@@ -3331,10 +3333,10 @@ function padDesc(r, c) {
         const notes = cl ? cl.notes.filter(n => n.s === s) : [];
         const auto = cl && (cl.auto || []).some(a => a.s === s); // • = FX automation on this step
         const lab = (notes.length ? noteName(notes[0].n) + (notes.length > 1 ? '+' : '') : `${s + 1}`) + (auto ? ' •' : ''); // step numbers run through the whole clip (1 … 32)
-        const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s && !tokOff('playhead') ? 'playhead' : notes.length || auto ? 'stepon' : 'step';
+        const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s && !tokOff('playhead') ? 'seqhead' : notes.length || auto ? 'stepon' : 'step';
         if (clipboard && clipboard.kind === 'step' && clipboard.from[0] === curTrack && clipboard.from[1] === tr.active && clipboard.from[2] === s)
           return { label: lab, tone: selBlink ? 'copied' : state }; // the copied step blinks green
-        return { label: lab, tone: tr.sel === s ? blinkTone(state) : state }; // selected step blinks
+        return { label: lab, tone: tr.sel === s && selBlink ? 'stepsel' : state }; // selected step blinks
       }
       const n = pianoNote(r - L.kbStart, c, L.pairs, L.base); // one-octave keyboard at the bottom
       if (n === null) return { tone: 'gap' };
@@ -3953,7 +3955,7 @@ function clipTap(r, c) {
 }
 
 /* ============================== RENDER ============================== */
-const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'allkey', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
+const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'seqhead', 'stepsel', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'allkey', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
 function renderPads() {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const b = pads[r][c], d = padDesc(r, c);
@@ -4389,8 +4391,10 @@ const TOKENS = [
   // optional (a checkbox switches each off)
   ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'],
   // below the divider: colours that follow one of the above until you change them
-  ['xy', 'XY pad'], ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
+  ['xy', 'XY pad'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
   ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['allKey', 'ALL key (SND)'],
+  // sequencer (step editor)
+  ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['stepSel', 'Selected step (blink)'], ['seqHead', 'Playhead'], ['stepOut', 'Past the clip end'],
   // flashing states (a heading above the first)
   ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'],
   // the LP MINI top row, one colour per action (off state; each follows Side buttons until set)
@@ -4398,13 +4402,13 @@ const TOKENS = [
 ];
 const ACT_TOKENS = { actSongs: () => fnKeys.LOAD, actSave: () => fnKeys.SAVE, actDup: () => fnKeys.DUP, actClear: () => fnKeys.CLEAR,
   actUndo: () => fnKeys.UNDO, actSettings: () => fnKeys.SET2, actClick: () => fnKeys.CLICK, actTap: () => fnKeys.TAP };
-const TOKEN_SECTIONS = { actSongs: ['LP Mini top row', 'Each action button\u2019s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'], copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
+const TOKEN_SECTIONS = { step: ['Sequencer', 'The step editor. Until set, each follows a colour above (selected step: Active, playhead: Playhead, past the end: Non-interactive space).'], actSongs: ['LP Mini top row', 'Each action button\u2019s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'], copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
 const TOKEN_DIVIDER = 'column'; // a line after this one
 const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
 const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
-  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', allKey: 'dim', recDim: 'idleB',
+  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', allKey: 'dim', recDim: 'idleB', stepSel: 'active', seqHead: 'playhead', stepOut: 'space',
   actSongs: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
 const TOKEN_DEFAULT = { copied: ['#ffe14a', 13] }; // own colour until set: DUP yellow
 const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || TOKEN_DEFAULT[k] || ['#000000', 0];
@@ -4418,7 +4422,7 @@ const TOKEN_ROLES = { // role -> token
   rec: 'warning', warning: 'warning', // REC on, recording clips, CLEAR on
   success: 'success', // SAVE waiting for a slot
   tab: 'tab', tabOn: 'tabOn', muteOn: 'muteOn', soloOn: 'soloOn', copied: 'copied', playOff: 'playOff', recOff: 'recOff',
-  bright: 'pressed', press: 'pressed', stepout: 'space', emptyCur: 'column', playhead: 'playhead',
+  bright: 'pressed', press: 'pressed', stepout: 'stepOut', seqHead: 'seqHead', stepSel: 'stepSel', emptyCur: 'column', playhead: 'playhead',
 };
 const MONO_TOKENS = {
   idle: ['#808080', 2], idleB: ['#404040', 1], keys: ['#808080', 2], active: ['#bfbfbf', 3], space: ['#1e1e1e', 0],
@@ -4471,14 +4475,14 @@ THEMES.monoLP = tokenTheme('Mono \u00b7 LP contrast', {
 });
 // which CSS variables each role paints (inks are worked out from the colour's lightness)
 const ROLE_VARS = {
-  pad: ['--pad'], keyL: ['--key-light'], keyW: ['--keywhite'], kit: ['--kit'], xy: ['--xy'], step: ['--step'], stepon: ['--stepon'], stepout: ['--stepout'], playhead: ['--playhead'], warning: ['--warning'], success: ['--success'], playOff: ['--play-off'], recOff: ['--rec-off'], tab: ['--tab'], tabOn: ['--tab-on'], clipempty: ['--clipempty'], clipoff: ['--clipoff'], keyD: ['--key-dark'], empty: ['--empty'], emptyCur: ['--empty-cur'], dim: ['--dim'],
+  pad: ['--pad'], keyL: ['--key-light'], keyW: ['--keywhite'], kit: ['--kit'], xy: ['--xy'], step: ['--step'], stepon: ['--stepon'], stepout: ['--stepout'], seqHead: ['--seq-head'], stepSel: ['--step-sel'], playhead: ['--playhead'], warning: ['--warning'], success: ['--success'], playOff: ['--play-off'], recOff: ['--rec-off'], tab: ['--tab'], tabOn: ['--tab-on'], clipempty: ['--clipempty'], clipoff: ['--clipoff'], keyD: ['--key-dark'], empty: ['--empty'], emptyCur: ['--empty-cur'], dim: ['--dim'],
   sel: ['--sel'], hot: ['--hot'], fn: ['--fn', '--nav', '--track', '--mode'], fnDown: ['--fn-down', '--nav-down'],
   fnOn: ['--fn-on', '--track-on', '--mode-on'], bright: ['--mode-bright'],
   // shared roles, only when a theme sets its own
   rec: ['--rec'], recDim: ['--rec-dim'], queued: ['--queued'], mute: ['--mute-off'], muteOn: ['--mute-on'],
   solo: ['--solo-off'], soloOn: ['--solo-on'], arm: ['--arm-off'], copied: ['--copied'], allDim: ['--all-dim'], allKey: ['--all-key'], press: ['--press', '--pad-down'],
 };
-const INK_OF = { '--pad': '--pad-ink', '--key-light': '--key-light-ink', '--keywhite': '--keywhite-ink', '--kit': '--kit-ink', '--xy': '--xy-ink', '--step': '--step-ink', '--stepon': '--stepon-ink', '--playhead': '--playhead-ink', '--warning': '--warning-ink', '--success': '--success-ink', '--play-off': '--play-off-ink', '--rec-off': '--rec-off-ink', '--tab': '--tab-ink', '--tab-on': '--tab-on-ink', '--clipoff': '--clipoff-ink', '--key-dark': '--key-dark-ink', '--dim': '--dim-ink', '--sel': '--sel-ink',
+const INK_OF = { '--pad': '--pad-ink', '--key-light': '--key-light-ink', '--keywhite': '--keywhite-ink', '--kit': '--kit-ink', '--xy': '--xy-ink', '--step': '--step-ink', '--stepon': '--stepon-ink', '--playhead': '--playhead-ink', '--seq-head': '--seq-head-ink', '--step-sel': '--step-sel-ink', '--warning': '--warning-ink', '--success': '--success-ink', '--play-off': '--play-off-ink', '--rec-off': '--rec-off-ink', '--tab': '--tab-ink', '--tab-on': '--tab-on-ink', '--clipoff': '--clipoff-ink', '--key-dark': '--key-dark-ink', '--dim': '--dim-ink', '--sel': '--sel-ink',
   '--hot': '--hot-ink', '--fn': '--fn-ink', '--nav': '--nav-ink', '--track': '--track-ink', '--mode': '--mode-ink',
   '--fn-on': '--fn-on-ink', '--track-on': '--track-on-ink', '--mode-on': '--mode-on-ink', '--mode-bright': '--mode-bright-ink',
   '--rec': '--rec-ink', '--rec-dim': '--rec-dim-ink', '--mute-off': '--mute-off-ink', '--mute-on': '--mute-on-ink',
@@ -4535,10 +4539,10 @@ function actColors() {
     else { b.style.removeProperty('--actbg'); b.style.removeProperty('--actink'); }
   });
 }
-const ROLE_FALLBACK = { tab: 'keyD', tabOn: 'sel', keyW: 'keyL', kit: 'keyL', xy: 'pad', step: 'pad', stepon: 'keyD', playhead: 'sel', warning: 'rec', clipempty: 'empty', clipoff: 'keyD' }; // stepout has none: off // roles a theme may leave out
-const led = role => (theme[role] || SHARED_ROLES[role] || theme[ROLE_FALLBACK[role]] || [, 0])[1];
+const ROLE_FALLBACK = { seqHead: 'playhead', stepSel: 'sel', tab: 'keyD', tabOn: 'sel', keyW: 'keyL', kit: 'keyL', xy: 'pad', step: 'pad', stepon: 'keyD', playhead: 'sel', warning: 'rec', clipempty: 'empty', clipoff: 'keyD' }; // stepout has none: off // roles a theme may leave out
+const led = role => { for (let r = role, k = 0; r && k < 4; r = ROLE_FALLBACK[r], k++) { const v = theme[r] || SHARED_ROLES[r]; if (v && v[1] !== undefined) return v[1]; } return 0; };
 const ledFaint = i => i <= 0 ? 0 : i <= 3 ? 1 : i - ((i - 4) % 4) + 3; // the same hue's faint step
-const PAD_ROLE = { selpage: 'bright', tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied',
+const PAD_ROLE = { selpage: 'bright', tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', seqhead: 'seqHead', stepsel: 'stepSel', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied',
   armon: 'rec', armoff: 'arm', alldim: 'allDim', allkey: 'allKey', dim: 'dim', empty: 'empty', emptycur: 'emptyCur', sel: 'sel', hot: 'hot', rec: 'rec' };
 // the LED colour of one on-screen button, from what it means (not from its pixels)
 // Original theme: nearest Launchpad palette colour to the button's screen colour
@@ -4761,13 +4765,14 @@ function currentTokens() {
   look.keysB = look.idleB; look.side = probe('btn fn'); look.sideOn = probe('btn fn', 'aria-pressed');
   const colOf = css => { const e = document.createElement('i'); e.style.color = css; edProbeBox.append(e); const c = getComputedStyle(e).color; e.remove(); return rgbaOf(c); };
   // the colours as they really show (some come from the shared Novation colours: yellow MUTE, blue SOLO \u2026)
-  const SHOWN = { kit: 'btn pad kit', xy: 'btn pad xy', step: 'btn pad step', stepon: 'btn pad stepon', clipempty: 'btn pad clipempty', clipoff: 'btn pad clipoff',
+  const SHOWN = { kit: 'btn pad kit', xy: 'btn pad xy', step: 'btn pad step', stepon: 'btn pad stepon', seqHead: 'btn pad seqhead', stepSel: 'btn pad stepsel', stepOut: 'btn pad stepout', clipempty: 'btn pad clipempty', clipoff: 'btn pad clipoff',
     tab: 'btn pad tab', tabOn: 'btn pad tabon', mute: 'btn pad muteoff', muteOn: 'btn pad muteon', solo: 'btn pad solooff', soloOn: 'btn pad soloon', dim: 'btn pad dim', allKey: 'btn pad allkey', copied: 'btn pad copied', recDim: 'btn pad recwait' };
   Object.entries(SHOWN).forEach(([k, cls]) => { look[k] = probe(cls); });
   look.queued = probe('btn pad queued', null, 'color'); // (its blink colour)
   const leds = { idle: led('pad'), idleB: led('keyD'), keys: led('keyW'), active: led('sel'), space: 0, pressed: led('press'), played: 0, column: led('emptyCur'), playhead: led('sel'), warning: led('rec'), success: led('success'), playOff: ledDimHue(led('success')), recOff: ledDimHue(led('rec')),
     keysB: led('keyD'), side: led('fn'), sideOn: led('fnOn') };
   Object.keys(TOKEN_BASE).concat(Object.keys(TOKEN_DEFAULT)).forEach(k => { if (k !== 'keysB') leds[k] = led(k); });
+  leds.stepOut = led('stepout');
   return Object.fromEntries(TOKENS.filter(([k]) => !ACT_TOKENS[k]).map(([k]) => [k, [cssOf(toHex(look[k]), look[k][3]), leds[k]]]));
 }
 // first edit: a Custom theme made of the current seven colours
