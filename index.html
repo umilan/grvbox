@@ -430,7 +430,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.84';
+const APP_VERSION = 'v2.85';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -766,11 +766,13 @@ const FX = [
   { n: 'DELAY', p: ['MIX', 'TIME', 'FEEDBACK', 'TONE'], d: [3, 2, 3, 4] }, // TIME default 1/16.
   { n: 'REVERB', p: ['MIX', 'SIZE', 'DAMPING', 'DENSITY'], d: [3, 4, 3, 2] }, // DENSITY 2 = the reverb as it was before (v2.84)
   { n: 'DRIVE', p: ['MIX', 'AMOUNT', 'TONE', 'LEVEL'], d: [7, 3, 5, 4] },
-  { n: 'FILTER', p: ['CUTOFF', 'RESO-\nNANCE', 'RATE', 'DEPTH'], d: [4, 3, 2, 0] },
-  { n: 'CHORUS', p: ['MIX', 'RATE', 'DEPTH'], d: [4, 2, 3] },
-  { n: 'TREM', p: ['RATE', 'DEPTH'], d: [3, 4] },
+  { n: 'FILTER', p: ['CUTOFF', 'RESO-\nNANCE', 'RATE', 'DEPTH'], d: [4, 3, 5, 0] },
+  { n: 'CHORUS', p: ['MIX', 'RATE', 'DEPTH'], d: [4, 5, 3] },
+  { n: 'TREM', p: ['RATE', 'DEPTH'], d: [4, 4] },
   { n: 'CRUSH', p: ['MIX', 'BITS'], d: [7, 3] },
 ];
+// sliders whose direction changed in v2.85 (project format 3): fx name \u2192 slider index; older songs get 7 \u2212 value
+const FLIPPED = { FILTER: 2, CHORUS: 1, TREM: 0 };
 
 /* ============================== STATE ============================== */
 const STEPS = 16;      // a bar of 16ths (clip launches, click)
@@ -813,10 +815,10 @@ S.tracks[7].lp = { v: 2, speed: 3, start: 0, frac: 3, pitch: 3 };
 const FXI = n => FX.findIndex(f => f.n === n);
 // spec: { bpm, swing, tracks: [{ p: preset, fx: { DELAY: [mix, time, fb, tone] \u2026 }, notes: [[step, note, len]], len, vol, loop, lp }] }
 function makeSong(spec) {
-  const st = { v: 2, bpm: spec.bpm, swing: spec.swing || 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
+  const st = { v: 3, bpm: spec.bpm, swing: spec.swing || 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   spec.tracks.forEach(d => {
     const fx = Object.keys(d.fx || {}).map(FXI), t = newTrack(d.p, fx);
-    Object.entries(d.fx || {}).forEach(([n, v]) => { if (v) t.fxP[FXI(n)] = [...v, ...FX[FXI(n)].d.slice(v.length)]; });
+    Object.entries(d.fx || {}).forEach(([n, v]) => { if (v) { const a = [...v, ...FX[FXI(n)].d.slice(v.length)]; if (FLIPPED[n] !== undefined && FLIPPED[n] < v.length) a[FLIPPED[n]] = 7 - a[FLIPPED[n]]; t.fxP[FXI(n)] = a; } });
     if (d.notes) { t.clips[0] = { notes: d.notes.map(([s, n, len = 1]) => ({ s, n, len })) }; if (d.len) t.clips[0].len = d.len; t.active = 0; }
     if (d.vol !== undefined) t.vol = [0, 0, 1, 2, 2, 3][d.vol]; // demo levels are written on the old 0–5 scale (5 = 100 %)
     if (d.loop !== undefined) { t.loop = d.loop; t.lp = { v: 2, speed: 3, start: 0, frac: 6, pitch: 3, ...d.lp }; }
@@ -890,7 +892,7 @@ DEMOS[1].data = JSON.stringify(projectState());
 // slot 1 = EMPTY, the song the app starts with: no clips; one track per SND tab — 1 drum kit, 2 bass, 3 synth,
 // 4 pad, 5 real instrument, 6 hit, 7 FX sound, 8 the first audio loop
 function emptySong() {
-  const st = { v: 2, bpm: 120, swing: 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
+  const st = { v: 3, bpm: 120, swing: 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   for (let i = 0; i < 8; i++) {
     const t = newTrack(i >= 1 && i <= 6 ? SND_TABS[i][0] : 0);
     if (i === 0) { t.kit = buildKit(KITS[0]); t.kitName = KITS[0].n; t.split = true; }
@@ -1474,10 +1476,16 @@ function curve(fn) { const n = 2048, a = new Float32Array(n); for (let i = 0; i 
 // DELAY TIME = echo spacing; the RATE sliders = one LFO cycle.
 const SYNC = {
   DELAY: { 1: [.25, .5, 1, 2, 3, 4, 8, 16] }, // 1/64 … 1 BAR
-  FILTER: { 2: [64, 32, 16, 8, 4, 2, 1, .5] },
-  CHORUS: { 1: [64, 32, 16, 8, 4, 2, 1, .5] },
-  TREM: { 0: [8, 4, 3, 2, 4 / 3, 1, 2 / 3, .5] },
+  FILTER: { 2: [.5, 1, 2, 4, 8, 16, 32, 64] }, // every time slider: shortest at the bottom (v2.85; songs saved before are flipped on load)
+  CHORUS: { 1: [.5, 1, 2, 4, 8, 16, 32, 64] },
+  TREM: { 0: [.5, 2 / 3, 1, 4 / 3, 2, 3, 4, 8] },
 };
+function flipOldRates(p) {
+  p.tracks.forEach(d => {
+    (d.fxP || []).forEach((a, fi) => { const k = FX[fi] && FLIPPED[FX[fi].n]; if (a && k !== undefined && a[k] !== undefined) a[k] = 7 - a[k]; });
+    (d.clips || []).forEach(cl => cl && (cl.auto || []).forEach(a => { if (a.k === 'p' && FX[a.fx] && FLIPPED[FX[a.fx].n] === a.i) a.v = 7 - a.v; }));
+  });
+}
 const NOTE_LAB = [[64, '4 BAR'], [32, '2 BAR'], [16, '1 BAR'], [12, '1/2.'], [8, '1/2'], [6, '1/4.'], [4, '1/4'], [3, '1/8.'],
   [2, '1/8'], [4 / 3, '1/8T'], [1, '1/16'], [2 / 3, '1/16T'], [.5, '1/32'], [.25, '1/64']];
 const noteLab = n => (NOTE_LAB.find(([v]) => Math.abs(v - n) < .01) || [, `${n}/16`])[1];
@@ -2576,7 +2584,7 @@ let projStore = {
 })();
 function projectState() {
   return {
-    v: 2, bpm: S.bpm, swing: S.swing, clickSnd: S.clickSnd, clickVel: S.clickVel, oct: S.oct, transpose: S.transpose,
+    v: 3, bpm: S.bpm, swing: S.swing, clickSnd: S.clickSnd, clickVel: S.clickVel, oct: S.oct, transpose: S.transpose,
     tracks: S.tracks.map(t => ({ preset: t.preset, L: t.L, fxOn: t.fxOn, fxP: t.fxP, fxFocus: t.fxFocus, lp: t.lp, clips: t.clips,
       active: t.active, stopped: t.stopped, arp: t.arp, latch: t.latch, rpt: t.rpt, sliceMode: t.sliceMode, fullVel: t.fullVel, chop: t.chop, slices: t.slices, split: t.split, kit: t.kit, kitName: t.kitName, kitSel: t.kitSel, mute: t.mute, solo: t.solo, vol: t.vol, last: t.last, loop: t.loop })),
   };
@@ -2586,6 +2594,7 @@ function applyProject(p) {
     if (d.vol !== undefined) d.vol = volFromOld(d.vol);
     (d.clips || []).forEach(cl => cl && (cl.auto || []).forEach(a => { if (a.k === 'vol') a.v = volFromOld(a.v); }));
   });
+  if (!p.v || p.v < 3) flipOldRates(p); // time sliders now run shortest \u2192 longest from the bottom
   ['bpm', 'swing', 'clickSnd', 'clickVel', 'oct', 'transpose'].forEach(k => { if (p[k] !== undefined) S[k] = p[k]; });
   S.tracks.forEach(stopLoop); // a loop from the song before must not keep playing
   p.tracks.forEach((d, i) => { if (S.tracks[i]) Object.assign(S.tracks[i], d, { queued: null, sel: -1 }); });
