@@ -483,7 +483,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.95';
+const APP_VERSION = 'v2.96';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4134,6 +4134,10 @@ function renderTracks() {
     const el = t.querySelector('.inst');
     if (el && el.textContent !== name) el.textContent = name;
   });
+  if (typeof KT_HOSTED !== 'undefined' && KT_HOSTED) { // keytones' Sound menu lists the tracks
+    const k = curTrack + '|' + S.tracks.map(instName).join('|');
+    if (k !== renderTracks._last) { renderTracks._last = k; toHost({ lp: 'tracks', cur: curTrack, names: S.tracks.map(instName) }); }
+  }
 }
 // what a track plays: its audio loop, drum kit or sound
 function instName(tr) {
@@ -4882,6 +4886,7 @@ startMidi(); // MIDI is on from the start (Chrome may ask once for permission)
 // panel's KEYTONES tab; LP grid gets the detected notes from it and sends it the algorithm picked in grid settings.
 const KT_HOSTED = (() => { try { return window.parent !== window && !!window.parent.KT_HOST; } catch (e) { return false; } })();
 const toHost = m => { if (KT_HOSTED) window.parent.postMessage(m, '*'); };
+const ktVoices = new Map(); // notes keytones is playing here: 'track:note' \u2192 voice
 let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set(), ktSet = false; // ktSet: Settings > KEYTONES tab open
 function ioTab(t) { // Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings panel, shown in the same place)
   if (t === 'kt' && KT_HOSTED) { ioOpen(false); toHost({ lp: 'ktSettings' }); return; } // keytones opens its own panel
@@ -4931,6 +4936,12 @@ window.addEventListener('message', e => {
     if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
     else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
+    else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
+      audio();
+      const ti = d.track >= 1 && d.track <= 8 ? d.track - 1 : curTrack, k = `${ti}:${d.n}`;
+      if (d.on) { if (!ktVoices.has(k)) { ktVoices.set(k, liveVoice(ti, d.n, AC.currentTime)); } }
+      else { const v = ktVoices.get(k); ktVoices.delete(k); if (v) v.stop(AC.currentTime); }
+    }
     return;
   }
   if (!ktFrame || e.source !== ktFrame.contentWindow) return;
@@ -4944,6 +4955,7 @@ window.addEventListener('message', e => {
 if (!KT_HOSTED) ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.cursor = 'pointer'; e.title = 'Keytones (note detection)'; e.addEventListener('click', () => ktToggle()); } });
 ktSync();
 toHost({ lp: 'ready', ver: APP_VERSION });
+renderTracks._last = ''; renderTracks();
 // the gear opens / closes the settings sidebar (not modal: the grid keeps working while it's open)
 function ioOpen(on) {
   if (on && !ioDlg.open) { ioDlg.show(); ioAudio(); ioRefresh(); }

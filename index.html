@@ -6382,6 +6382,34 @@ build();
     }
     else if (d.lp === 'ktSettings') openKt(true); // LP grid's Settings > KEYTONES tab
   });
+  // Sound: keytones' own synth is replaced by LP grid's tracks (Settings > Audio > Sound = which track plays)
+  const TRACK_KEY = 'lpgrid-kt-track';
+  let ktTrack = 'cur'; try { ktTrack = localStorage.getItem(TRACK_KEY) || 'cur'; } catch (_) {}
+  const held = new Set();
+  noteOn = function (idx, octave = 4) {            // (replaces the synth)
+    const n = (octave + 1) * 12 + idx, k = n + '';
+    if (held.has(k)) return; held.add(k);
+    toLp({ kt: 'play', on: true, n, track: ktTrack === 'cur' ? 0 : +ktTrack });
+  };
+  noteOff = function (idx, octave = 4) {
+    const n = (octave + 1) * 12 + idx, k = n + '';
+    if (!held.delete(k)) return;
+    toLp({ kt: 'play', on: false, n, track: ktTrack === 'cur' ? 0 : +ktTrack });
+  };
+  const wave = document.getElementById('wave-select');
+  let names = [], cur = 0;
+  if (wave) {
+    const fresh = wave.cloneNode(false); wave.replaceWith(fresh); // drop the waveform listener
+    fresh.id = 'wave-select';
+    fresh.addEventListener('change', e => { held.forEach(k => toLp({ kt: 'play', on: false, n: +k, track: ktTrack === 'cur' ? 0 : +ktTrack })); held.clear();
+      ktTrack = e.target.value; try { localStorage.setItem(TRACK_KEY, ktTrack); } catch (_) {} });
+  }
+  const waveSel = () => document.getElementById('wave-select');
+  const fill = () => { const w = waveSel(); if (!w) return; w.innerHTML = `<option value="cur">Selected track${names[cur] ? ` (${cur + 1} · ${names[cur]})` : ''}</option>` +
+    [...Array(8)].map((_, i) => `<option value="${i + 1}">Track ${i + 1}${names[i] ? ' · ' + names[i] : ''}</option>`).join(''); w.value = ktTrack; };
+  fill();
+  window.addEventListener('message', e => { if (e.source === fr.contentWindow && (e.data || {}).lp === 'tracks') { names = e.data.names || []; cur = e.data.cur || 0; fill(); } });
+  setWaveType = function () {}; // (no waveforms any more)
   setInterval(() => {
     if (algoSeen !== pitchAlgo) { algoSeen = pitchAlgo; toLp({ kt: 'algoNow', id: pitchAlgo }); }
     let notes = [];
