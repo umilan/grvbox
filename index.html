@@ -430,7 +430,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.83';
+const APP_VERSION = 'v2.84';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -764,7 +764,7 @@ function buildKit(k) {
 const FX = [
   { n: 'OFF', p: [], d: [] },
   { n: 'DELAY', p: ['MIX', 'TIME', 'FEEDBACK', 'TONE'], d: [3, 2, 3, 4] }, // TIME default 1/16.
-  { n: 'REVERB', p: ['MIX', 'SIZE', 'DAMPING'], d: [3, 4, 3] },
+  { n: 'REVERB', p: ['MIX', 'SIZE', 'DAMPING', 'DENSITY'], d: [3, 4, 3, 2] }, // DENSITY 2 = the reverb as it was before (v2.84)
   { n: 'DRIVE', p: ['MIX', 'AMOUNT', 'TONE', 'LEVEL'], d: [7, 3, 5, 4] },
   { n: 'FILTER', p: ['CUTOFF', 'RESO-\nNANCE', 'RATE', 'DEPTH'], d: [4, 3, 2, 0] },
   { n: 'CHORUS', p: ['MIX', 'RATE', 'DEPTH'], d: [4, 2, 3] },
@@ -816,7 +816,7 @@ function makeSong(spec) {
   const st = { v: 2, bpm: spec.bpm, swing: spec.swing || 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   spec.tracks.forEach(d => {
     const fx = Object.keys(d.fx || {}).map(FXI), t = newTrack(d.p, fx);
-    Object.entries(d.fx || {}).forEach(([n, v]) => { if (v) t.fxP[FXI(n)] = v; });
+    Object.entries(d.fx || {}).forEach(([n, v]) => { if (v) t.fxP[FXI(n)] = [...v, ...FX[FXI(n)].d.slice(v.length)]; });
     if (d.notes) { t.clips[0] = { notes: d.notes.map(([s, n, len = 1]) => ({ s, n, len })) }; if (d.len) t.clips[0].len = d.len; t.active = 0; }
     if (d.vol !== undefined) t.vol = [0, 0, 1, 2, 2, 3][d.vol]; // demo levels are written on the old 0–5 scale (5 = 100 %)
     if (d.loop !== undefined) { t.loop = d.loop; t.lp = { v: 2, speed: 3, start: 0, frac: 6, pitch: 3, ...d.lp }; }
@@ -1456,11 +1456,11 @@ function audition(ti, note = 48, len = .25) {
 
 /* ---------- effects ---------- */
 const stepDur = () => 60 / S.bpm / 4;
-function impulse(sec) {
+function impulse(sec, shape = 2.5) { // shape: how fast the tail thins out (lower = denser, fuller tail)
   const len = Math.floor(AC.sampleRate * sec), buf = AC.createBuffer(2, len, AC.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, shape);
   }
   return buf;
 }
@@ -1507,13 +1507,15 @@ function makeFx(type) {
       break;
     }
     case 'REVERB': {
-      const conv = c.createConvolver(), damp = c.createBiquadFilter();
-      input.connect(conv); conv.connect(damp); damp.connect(wet);
-      let size = -1;
+      const conv = c.createConvolver(), damp = c.createBiquadFilter(), body = c.createGain();
+      input.connect(conv); conv.connect(damp); damp.connect(body); body.connect(wet);
+      let size = -1, dens = -1;
       set = L => {
         mix(L[0]);
-        const sz = Math.round(L[1]);
-        if (sz !== size) { size = sz; conv.buffer = impulse([.4, .7, 1, 1.5, 2.2, 3, 4.5, 6][size]); }
+        // DENSITY: a fuller, longer-sustaining tail and a stronger wet level (2 = as before)
+        const sz = Math.round(L[1]), dn = Math.round(L[3] ?? 2);
+        if (sz !== size || dn !== dens) { size = sz; dens = dn; conv.buffer = impulse([.4, .7, 1, 1.5, 2.2, 3, 4.5, 6][size], [4, 3.2, 2.5, 2, 1.6, 1.3, 1.1, .9][dens]); }
+        body.gain.setTargetAtTime(ix([.8, .9, 1, 1.15, 1.3, 1.5, 1.7, 1.9], L[3] ?? 2), c.currentTime, .03);
         damp.frequency.value = 16000 * Math.pow(1 / 40, L[2] / 7);
       };
       break;
@@ -2587,6 +2589,7 @@ function applyProject(p) {
   ['bpm', 'swing', 'clickSnd', 'clickVel', 'oct', 'transpose'].forEach(k => { if (p[k] !== undefined) S[k] = p[k]; });
   S.tracks.forEach(stopLoop); // a loop from the song before must not keep playing
   p.tracks.forEach((d, i) => { if (S.tracks[i]) Object.assign(S.tracks[i], d, { queued: null, sel: -1 }); });
+  S.tracks.forEach(t => FX.forEach((f, i) => { const a = t.fxP[i] || (t.fxP[i] = [...f.d]); f.d.forEach((v, k) => { if (a[k] === undefined) a[k] = v; }); })); // sliders added later get their defaults
   S.tracks.forEach(t => { if (t.loop >= 0) ensureLoopBuf(t.loop); });
   if (AC) { S.tracks.forEach((t, i) => buildFx(i)); applyMix(); }
   freeBlink();
