@@ -1,0 +1,83 @@
+# LP grid inside keytones: builds the page around LP grid from umilan/keytones' index.html.
+#   python3 build-host.py <keytones index.html> <out full page> [<out fragment for the claude.ai artifact>]
+# Keytones stays as it is (bars, Pi-auto, settings, detection); its LP view shows LP grid (lpgrid.html)
+# instead of its drawn Launchpad. LP grid drives the Launchpad (keytones' MIDI is switched off here).
+import sys, re
+src, out = sys.argv[1], sys.argv[2]
+frag_out = sys.argv[3] if len(sys.argv) > 3 else None
+s = open(src, encoding='utf-8').read()
+
+def rep(a, b):
+    global s
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+
+rep('<title>Keytones</title>', '<title>LP grid</title>')
+rep('<head>', """<head>
+<script>
+/* LP grid host: keytones with LP grid in its LP view. LP grid owns MIDI (the Launchpad), so keytones leaves it alone. */
+window.KT_HOST = true;
+try { Object.defineProperty(navigator, 'requestMIDIAccess', { value: undefined, configurable: true }); } catch (e) {}
+try { if (!localStorage.getItem('keytones-view-v1')) localStorage.setItem('keytones-view-v1', 'launchpad'); } catch (e) {} // LP grid first
+</script>
+<style>
+  #lp-view #lp-grid { display: none !important; }        /* keytones' drawn Launchpad: LP grid takes its place */
+  #lp-view .lpg-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+  #lp-view[hidden] { display: flex !important; visibility: hidden; pointer-events: none; } /* (kept laid out, so LP grid keeps running) */
+</style>""")
+bridge = """<script>
+/* LP grid host bridge */
+(() => {
+  const view = document.getElementById('lp-view');
+  const fr = document.createElement('iframe');
+  fr.className = 'lpg-frame'; fr.src = 'lpgrid.html'; fr.title = 'LP grid'; fr.allow = 'midi; microphone; autoplay; clipboard-write';
+  view.append(fr);
+  const toLp = m => { try { fr.contentWindow.postMessage(m, '*'); } catch (_) {} };
+  const panel = document.getElementById('settings-panel'), sbtn = document.getElementById('settings-btn');
+  const openKt = on => { if (panel && sbtn && on !== panel.classList.contains('open')) sbtn.click(); };
+  let lastNotes = '', algoSeen = null;
+  window.addEventListener('message', e => {
+    if (e.source !== fr.contentWindow) return;
+    const d = e.data || {};
+    if (d.lp === 'ready') { lastNotes = ''; toLp({ kt: 'algoNow', id: pitchAlgo }); }
+    else if (d.lp === 'algo') {             // picked in LP grid's grid settings
+      setPitchAlgo(d.id); algoSeen = d.id;
+      if (d.id !== 'off' && mode !== 'outside') setMode('outside');
+      try { getCtx().resume(); } catch (_) {}
+    }
+    else if (d.lp === 'ktSettings') openKt(true); // LP grid's Settings > KEYTONES tab
+  });
+  setInterval(() => {
+    if (algoSeen !== pitchAlgo) { algoSeen = pitchAlgo; toLp({ kt: 'algoNow', id: pitchAlgo }); }
+    let notes = [];
+    try { if (mode === 'outside' && pitchAlgo !== 'off') notes = [...paSoundingNow().keys()].sort((a, b) => a - b); } catch (_) {}
+    const k = notes.join(',');
+    if (k !== lastNotes) { lastNotes = k; toLp({ kt: 'notes', notes }); }
+  }, 40);
+  // Settings tabs: LP GRID (LP grid's own Settings, shown in the LP view) / KEYTONES (this panel)
+  const body = document.querySelector('#settings-panel .sp-body');
+  if (body) {
+    const tabs = document.createElement('div'); tabs.className = 'sp-seg lpgrid-tabs'; tabs.style.marginBottom = '8px';
+    tabs.innerHTML = '<button type="button" data-t="lp">LP GRID</button><button type="button" class="active" data-t="kt">KEYTONES</button>';
+    tabs.querySelectorAll('button').forEach(b => { b.style.flex = '1'; });
+    tabs.querySelector('[data-t="lp"]').addEventListener('click', () => {
+      openKt(false);
+      if (currentView !== 'launchpad') setView('launchpad');
+      toLp({ kt: 'openLpSettings' });
+    });
+    body.insertBefore(tabs, body.firstChild);
+  }
+})();
+</script>
+</body>"""
+rep('</body>', bridge)
+open(out, 'w', encoding='utf-8').write(s)
+if frag_out:  # the claude.ai artifact page is a fragment (the service adds the document around it)
+    f = s
+    f = re.sub(r'^\s*<!DOCTYPE html>\s*', '', f, flags=re.I)
+    f = re.sub(r'<html[^>]*>', '', f, count=1)
+    f = f.replace('<head>', '', 1).replace('</head>', '', 1).replace('<body>', '', 1)
+    f = re.sub(r'</body>\s*</html>\s*$', '', f)
+    f = re.sub(r'<meta charset="UTF-8">\s*', '', f, count=1)
+    open(frag_out, 'w', encoding='utf-8').write(f.lstrip())
+print('ok', len(s))
