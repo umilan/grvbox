@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.66';
+const APP_VERSION = 'v2.67';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4851,17 +4851,24 @@ function openPalette(anchor, cur, onPick) {
   // grey + 14 colours \u00d7 4 intensities (velocities 0\u201359; the rest mostly repeat them): a row per colour,
   // brightest on the left; the grey row is white, grey, dark grey, off
   const grid = document.createElement('div'); grid.className = 'cells';
+  // a colour outside the grid (velocities 60–127): the nearest shown one is marked as selected
+  let mark = cur;
+  if (typeof cur === 'number' && (cur < 0 || cur > 59) && LP_PAL_FULL[cur]) {
+    const rgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, q = rgb(LP_PAL_FULL[cur]);
+    let bd = Infinity;
+    for (let i = 0; i < 60; i++) { const v = rgb(LP_PAL_FULL[i]), d = (v[0] - q[0]) ** 2 + (v[1] - q[1]) ** 2 + (v[2] - q[2]) ** 2; if (d < bd) { bd = d; mark = i; } }
+  }
   ['LIGHT', 'FULL', 'DIM', 'DARK'].forEach(h => { const e = document.createElement('span'); e.className = 'colh'; e.textContent = h; grid.append(e); });
   for (let row = 0; row < 15; row++) {
     const idx = row === 0 ? [3, 2, 1, 0] : [row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 3];
     idx.forEach(i => {
       const hex = LP_PAL_FULL[i], b = document.createElement('button'); b.type = 'button'; b.style.background = hex; b.title = `${i} \u00b7 ${hex}`;
-      if (i === cur) b.classList.add('cur');
+      if (i === mark) b.classList.add('cur');
       b.addEventListener('click', () => { onPick(i); closePalette(); });
       grid.append(b);
     });
   }
-  const note = document.createElement('span'); note.textContent = `Launchpad palette${cur !== undefined ? ` \u00b7 now ${cur}` : ''}`;
+  const note = document.createElement('span'); note.textContent = `Launchpad palette${cur !== undefined ? ` \u00b7 now ${cur}${mark !== cur ? ` (nearest ${mark})` : ''}` : ''}`;
   const foot = document.createElement('div'); foot.className = 'foot'; foot.append(note);
   pop.append(grid, foot);
   (anchor.closest('dialog') || document.body).append(pop);
