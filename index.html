@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.77';
+const APP_VERSION = 'v2.78';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2161,7 +2161,14 @@ function tapTempoKey(b) {
     const t = performance.now();
     b.classList.add('down');
     clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => { blinkOn = false; taps = []; freeBlink(); say('Beat blink off'); }, HOLD_MS);
+    // hold = round the tempo to the nearest 5 BPM; keep holding (2 s) = beat blink off
+    holdTimer = setTimeout(() => {
+      taps = [];
+      const r5 = Math.max(40, Math.min(240, Math.round(S.bpm / 5) * 5));
+      if (r5 !== S.bpm) { S.bpm = r5; refreshTimedFx(); freeBlink(); syncFnKeys(); renderScreen(); }
+      say(`Tempo ${S.bpm} BPM (rounded) \u00b7 keep holding to switch the beat blink off`);
+      holdTimer = setTimeout(() => { blinkOn = false; freeBlink(); say('Beat blink off'); }, 2000 - HOLD_MS);
+    }, HOLD_MS);
     if (taps.length && t - taps[taps.length - 1] > RESET_MS) taps = [];
     taps.push(t);
     if (taps.length > 5) taps.shift();
