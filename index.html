@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.71';
+const APP_VERSION = 'v2.72';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1075,7 +1075,7 @@ const PREFS = [
   { key: 'clockOut', label: 'CLOCK\nOUT', name: 'MIDI clock out' },
   { key: 'clockIn', label: 'CLOCK\nIN', name: 'MIDI clock in (follow an external tempo)' },
   { key: 'stopRow', label: 'STOP\nROW', name: 'CLIPS page: a STOP pad per track under the clip slots' },
-  { key: 'trackPages', label: 'TRACK\nPAGES', name: 'Tapping a track opens KEYS, again SND, again FX' },
+  { key: 'trackPages', label: 'TRACK\nPAGES', name: 'Tapping a track opens KEYS, again SND, again FX; holding it switches the page to its other subpage' },
   // row 2: XY pad smoothing as a 4-step slider (0 = off)
   { key: 'smoothLvl', value: 0, label: 'SMOOTH\nOFF', name: 'XY smoothing off' },
   { key: 'smoothLvl', value: 1, label: 'LOW', name: 'XY smoothing low' },
@@ -2238,7 +2238,11 @@ for (let r = 0; r < 10; r++) {
       b.append(inst);
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', `Track ${i + 1}`);
-      b.addEventListener('click', () => { if (secondTap(b)) return renameLater(b); const same = i === curTrack; selectTrack(i); if (prefs.trackPages) trackPage(same); });
+      b.addEventListener('click', () => { if (b._held) { b._held = false; return; } if (secondTap(b)) return renameLater(b); const same = i === curTrack; selectTrack(i); if (prefs.trackPages) trackPage(same); });
+      // TRACK PAGES: hold a track = this track + the current page's other subpage (e.g. pick sound \u2194 edit sound)
+      let holdT = null;
+      b.addEventListener('pointerdown', e => { if (e.button > 0 || !prefs.trackPages) return; b._held = false; clearTimeout(holdT); holdT = setTimeout(() => { b._held = true; trackSubpage(i); }, 600); });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => clearTimeout(holdT)));
       trackButtons.push(b);
     } else if (c === 8) { // section keys: right column row 4 = MIX, rows 5–8 = FX … KEY/FRET
       const i = r === 4 ? 0 : r === 5 ? 4 : r - 5; // rows 4–8: FX, MIX, SND, CLIPS, KEYS
@@ -2317,6 +2321,12 @@ function trackPage(same) {
   settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null;
   activeMode = next; page2 = mainPage2(next);
   releaseAll(); render(); say(`${labelOf(trackButtons[curTrack]).replace(/\n/g, ' ')} \u00b7 ${MODES[next]}`);
+}
+function trackSubpage(i) {
+  if (i !== curTrack) selectTrack(i);
+  if (settings || appSettings || projPage || midiPage || xyPad) { settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null; page2 = mainPage2(activeMode); }
+  page2 = !page2;
+  releaseAll(); render(); say(`${labelOf(trackButtons[curTrack]).replace(/\n/g, ' ')} \u00b7 ${MODES[activeMode]} \u00b7 ${PAGE_NAMES[activeMode][page2 ? 1 : 0]}`);
 }
 function selectTrack(i) { if (trackOff(i)) return say('Track 8 is not available on LP MINI'); curTrack = i; sndTab = null; /* SND opens on the tab of this track's sound */ releaseAll(); render(); }
 // ← → transpose the KEYS page by semitones (±12)
