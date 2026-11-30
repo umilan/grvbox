@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.74';
+const APP_VERSION = 'v2.75';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -806,8 +806,8 @@ S.tracks[7].clips[0] = { notes: [{ s: 0, n: 48, len: 1 }] }; // one launch step:
 S.tracks[7].active = 0;
 S.tracks[7].lp = { v: 2, speed: 3, start: 0, frac: 3, pitch: 3 };
 
-/* ---------- built-in songs (songs page slots 2\u20138; slot 1 is left empty) ----------
-   Slot 2 is the song the app starts with; slots 3\u20138 are demos. They are never written to your storage:
+/* ---------- built-in songs (songs page slots 1\u20138) ----------
+   Slot 1 (EMPTY) is the song the app starts with; slot 2 START has a few example clips; slots 3\u20138 are demos. They are never written to your storage:
    saving into one of these slots puts your song there instead, and deleting your save brings the demo back. */
 const FXI = n => FX.findIndex(f => f.n === n);
 // spec: { bpm, swing, tracks: [{ p: preset, fx: { DELAY: [mix, time, fb, tone] \u2026 }, notes: [[step, note, len]], len, vol, loop, lp }] }
@@ -886,6 +886,21 @@ const DEMOS = { 1: { name: 'START', data: '' } }; // slot 2 = the song the app s
 Object.entries(DEMO_SPECS).forEach(([slot, spec]) => { DEMOS[slot] = { name: spec.name, data: JSON.stringify(makeSong(spec)) }; });
 
 DEMOS[1].data = JSON.stringify(projectState());
+// slot 1 = EMPTY, the song the app starts with: no clips; one track per SND tab — 1 drum kit, 2 bass, 3 synth,
+// 4 pad, 5 real instrument, 6 hit, 7 FX sound, 8 the first audio loop
+function emptySong() {
+  const st = { v: 2, bpm: 120, swing: 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
+  for (let i = 0; i < 8; i++) {
+    const t = newTrack(i >= 1 && i <= 6 ? SND_TABS[i][0] : 0);
+    if (i === 0) { t.kit = buildKit(KITS[0]); t.kitName = KITS[0].n; t.split = true; }
+    if (i === 7) { t.loop = 0; t.lp = { v: 2, speed: 3, start: 0, frac: 6, pitch: 3 }; }
+    st.tracks.push({ preset: t.preset, L: t.L, fxOn: t.fxOn, fxP: t.fxP, fxFocus: t.fxFocus, lp: t.lp, clips: t.clips, active: -1,
+      stopped: false, split: t.split, kit: t.kit, kitName: t.kitName, kitSel: 0, mute: false, solo: false, vol: t.vol, last: 48, loop: t.loop });
+  }
+  return st;
+}
+DEMOS[0] = { name: 'EMPTY', data: JSON.stringify(emptySong()) };
+S.tracks = JSON.parse(DEMOS[0].data).tracks.map(d => Object.assign(newTrack(d.preset), d)); // start with it
 
 let curTrack = 0;     // T1–T4
 let activeMode = 3;   // 0 FX/EDIT, 1 INST/SND, 2 CLIP/SEQ, 3 KEY/FRET
@@ -2525,6 +2540,9 @@ let projStore = {
   // reopen the song you had last (loaded or saved), so the songs page shows it as the current one
   const last = prefs.lastSong;
   if (last >= 0 && currentProj < 0 && (projects[last] || DEMOS[last])) { loadProject(last); hist.length = 0; } // nothing to undo at start
+  else if (currentProj < 0) { // first start: song 1 (EMPTY, or your own save in that slot)
+    if (projects[0]) { loadProject(0); hist.length = 0; } else currentProj = 0;
+  }
   if (projPage) render();
 })();
 function projectState() {
@@ -3009,7 +3027,7 @@ function quickSave(asNew) {
 function blankSong() {
   const tpl = songTemplate(); // your template (SETTINGS \u2192 SAVE AS TEMPLATE), else the built-in setup
   if (tpl) return tpl;
-  const p = JSON.parse(DEMOS[1].data);
+  const p = JSON.parse(DEMOS[0].data); // the EMPTY song's instruments
   p.tracks.forEach(t => { t.clips = Array(8).fill(null); t.active = -1; t.stopped = false; });
   return p;
 }
