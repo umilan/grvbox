@@ -12,6 +12,7 @@ if (window.KT_EMBED) { try { Object.defineProperty(navigator, 'requestMIDIAccess
   html.kt-settings-only #app { display: none !important; }
   html.kt-settings-only #settings-panel { width: 100% !important; border-left: 0 !important; transition: none !important; }
   html.kt-settings-only .sp-header { display: none !important; }
+  html.kt-settings-only .lpgrid-tabs { display: none !important; } /* (LP grid shows its own tabs above) */
 </style>"""
 assert s.count('<head>') == 1
 s = s.replace('<head>', head, 1)
@@ -26,10 +27,24 @@ if (window.KT_EMBED) {
   const bar = document.getElementById('topbar'), title = document.getElementById('app-title');
   if (title) back.style.fontFamily = getComputedStyle(title).fontFamily; // the top bar's own font
   if (bar) bar.insertBefore(back, bar.firstChild);
+  // Settings tabs (like LP grid's): LP GRID opens LP grid's settings next to this screen
+  const body = document.querySelector('#settings-panel .sp-body');
+  if (body) {
+    const tabs = document.createElement('div'); tabs.className = 'sp-seg lpgrid-tabs'; tabs.setAttribute('role', 'tablist');
+    tabs.innerHTML = '<button type="button" role="tab" data-t="lp">LP GRID</button><button type="button" role="tab" class="active" data-t="kt">KEYTONES</button>';
+    tabs.style.cssText = 'margin-bottom:8px'; tabs.querySelectorAll('button').forEach(b => { b.style.flex = '1'; });
+    tabs.querySelector('[data-t="lp"]').addEventListener('click', () => {
+      const sb = document.getElementById('settings-btn'), pn = document.getElementById('settings-panel');
+      if (sb && pn && pn.classList.contains('open')) sb.click();
+      window.parent.postMessage({ kt: 'lpSettings' }, '*');
+    });
+    body.insertBefore(tabs, body.firstChild);
+  }
   window.addEventListener('message', e => {
     const d = e.data || {};
     if (e.source !== window.parent) return;
     if (d.kt === 'ver') { back.textContent = '\u2190 LP grid ' + d.v; return; }
+    if (d.kt === 'openSettings') { const sb = document.getElementById('settings-btn'), pn = document.getElementById('settings-panel'); if (sb && pn && !pn.classList.contains('open')) sb.click(); return; }
     if (d.kt === 'settingsOnly') { // LP grid's Settings > KEYTONES tab: only the settings panel, filling the frame
       document.documentElement.classList.toggle('kt-settings-only', !!d.on);
       const panel = document.getElementById('settings-panel'), sbtn = document.getElementById('settings-btn');
