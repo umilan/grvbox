@@ -12,7 +12,7 @@ if (window.KT_EMBED) { try { Object.defineProperty(navigator, 'requestMIDIAccess
   html.kt-settings-only #app { display: none !important; }
   html.kt-settings-only #settings-panel { width: 100% !important; border-left: 0 !important; transition: none !important; }
   html.kt-settings-only .sp-header { display: none !important; }
-  html.kt-settings-only .lpgrid-tabs { display: none !important; } /* (LP grid shows its own tabs above) */
+  html.kt-settings-only .lpgrid-tabs, html.kt-settings-only .lpgrid-ui { display: none !important; } /* (LP grid shows its own tabs above) */
   html.kt-settings-only, html.kt-settings-only body, html.kt-settings-only #settings-panel, html.kt-settings-only .sp-body { background: transparent !important; } /* shows through to LP grid's panel */
   html.kt-settings-only .sp-body { padding-left: 0 !important; padding-right: 0 !important; padding-top: 4px !important; }
 </style>"""
@@ -41,6 +41,11 @@ if (window.KT_EMBED) {
       window.parent.postMessage({ kt: 'lpSettings' }, '*');
     });
     body.insertBefore(tabs, body.firstChild);
+    // Screen switcher (like LP grid's Settings > Screen): LP GRID goes back to LP grid
+    const ui = document.createElement('div'); ui.className = 'sp-row lpgrid-ui';
+    ui.innerHTML = '<span class="sp-label">Screen</span><div class="sp-seg" role="radiogroup"><button type="button" data-u="lp">LP GRID</button><button type="button" class="active" data-u="kt">KEYTONES</button></div>';
+    ui.querySelector('[data-u="lp"]').addEventListener('click', () => window.parent.postMessage({ kt: 'back' }, '*'));
+    body.insertBefore(ui, body.firstChild);
   }
   window.addEventListener('message', e => {
     const d = e.data || {};
