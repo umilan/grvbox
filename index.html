@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.70';
+const APP_VERSION = 'v2.71';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2239,10 +2239,6 @@ for (let r = 0; r < 10; r++) {
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', `Track ${i + 1}`);
       b.addEventListener('click', () => { if (secondTap(b)) return renameLater(b); const same = i === curTrack; selectTrack(i); if (prefs.trackPages) trackPage(same); });
-      b.addEventListener('keydown', e => {
-        const st = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-        if (st) { e.preventDefault(); const n = (i + st + 8) % 8; selectTrack(n); trackButtons[n].focus(); }
-      });
       trackButtons.push(b);
     } else if (c === 8) { // section keys: right column row 4 = MIX, rows 5–8 = FX … KEY/FRET
       const i = r === 4 ? 0 : r === 5 ? 4 : r - 5; // rows 4–8: FX, MIX, SND, CLIPS, KEYS
@@ -2253,10 +2249,6 @@ for (let r = 0; r < 10; r++) {
       onPress(b, () => {
         if (secondTap(b)) return renameLater(b);
         pickSection(i);
-      });
-      b.addEventListener('keydown', e => {
-        const st = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-        if (st) { e.preventDefault(); activeMode = (i + st + 5) % 5; page2 = mainPage2(activeMode); releaseAll(); render(); modeButtons[activeMode].focus(); }
       });
       modeButtons[i] = b;
     } else {
@@ -4003,6 +3995,21 @@ function pickSection(i) {
   if (i === activeMode) page2 = !page2; else { activeMode = i; page2 = mainPage2(i); }
   releaseAll(); render();
 }
+// computer keyboard: ↑ ↓ = the section keys in their order on the right (MIDI, MIX, FX, SND, CLIPS, KEYS), ← → = tracks
+const SECTION_ORDER = ['midi', 4, 0, 1, 2, 3];
+document.addEventListener('keydown', e => {
+  const st = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!st || e.metaKey || e.ctrlKey || e.altKey || (typeof ioDlg !== 'undefined' && ioDlg.open)) return;
+  const tg = e.target;
+  if (tg && (tg.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName))) return;
+  e.preventDefault();
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { selectTrack((curTrack + st + 8) % 8); return; }
+  const cur = SECTION_ORDER.indexOf(midiPage ? 'midi' : activeMode);
+  const nx = SECTION_ORDER[(Math.max(0, cur) + st + SECTION_ORDER.length) % SECTION_ORDER.length];
+  if (nx === 'midi') { openMidi(); return; }
+  settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null;
+  activeMode = nx; page2 = mainPage2(nx); releaseAll(); render(); say(`${MODES[nx]} \u00b7 ${PAGE_NAMES[nx][page2 ? 1 : 0]}`);
+});
 function openMidi() { midiOutPage = midiPage ? !midiOutPage : true; /* MIDI opens on ARP & LATCH; tap again for input routing */ midiPage = true; appSettings = false; projPage = false; settings = false; releaseAll(); startMidi(); render(); }
 function renderModes() {
   modeButtons.forEach((m, j) => {
