@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.69';
+const APP_VERSION = 'v2.70';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -466,7 +466,7 @@ const MAP = {
   cut: l => 200 * Math.pow(80, l / 7),
   res: l => [.5, 1, 2, 4, 6, 9, 13, 18][l],
   punch: l => [0, 2, 5, 9, 14, 20, 28, 36][l],
-  dec: l => [.06, .12, .22, .4, .7, 1.2, 2.2][l], // 7 = hold while the note is held
+  dec: l => [.06, .12, .22, .4, .7, 1.2, 2.2][Math.max(0, Math.min(6, Math.round(+l) || 0))], // 7 = hold while the note is held
   gain: l => [0, 1.5, 2.5, 4, 6, 9, 14, 22][l],
   hp: l => [0, 40, 80, 150, 300, 600, 1200, 2400][l], // 0 = off
   glide: l => [0, .02, .04, .08, .15, .25, .4, .7][l], // seconds, 0 = off
@@ -1210,7 +1210,7 @@ const SILENT = { stop() {} };
 const ON_TONES = new Set(['sel', 'stepon', 'light', 'playhead', 'hot']);
 const blinkTone = state => selBlink ? (ON_TONES.has(state) ? 'hilite' : 'sel') : state;
 let pressVel = 1; // velocity of the press being handled (hardware pads / MIDI keys); screen taps are full
-const velGain = v => v >= 1 ? 1 : .15 + .85 * v;
+const velGain = v => !(v < 1) ? 1 : .15 + .85 * Math.max(0, v); // (no / bad velocity = full)
 /* ---------- ARP + LATCH (per track, MIDI page 2) ----------
    Live notes (pads, keys, MIDI) go through liveVoice. ARP plays the held notes upwards at its rate, in time with
    the sequencer while playing and on its own clock while stopped. LATCH keeps notes after you let go; the next
@@ -1358,7 +1358,7 @@ function voiceSynth(ti, note, t, vel = 1) {
   const amp = c.createGain();
   amp.gain.setValueAtTime(0, t);
   amp.gain.linearRampToValueAtTime(vol, t + a + .002);
-  if (decI < 7) amp.gain.setValueCurveAtTime(decayCurve(vol), t + a + .003, MAP.dec(decI)); // hyperbolic: fast drop, long tail (plucks)
+  if (decI < 7 && isFinite(vol) && isFinite(t + a)) amp.gain.setValueCurveAtTime(decayCurve(vol), t + a + .003, MAP.dec(decI)); // hyperbolic: fast drop, long tail (plucks)
   // GAIN: soft saturation before the filter (off at the bottom)
   let into = filt;
   if (gainK) { const sh = c.createWaveShaper(); sh.curve = driveCurve(gainK); sh.oversample = '2x'; sh.connect(filt); into = sh; }
@@ -1638,6 +1638,11 @@ function playStep(st, t) {
     if (cl && !tr.stopped) (cl.auto || []).forEach(a => { if (a.k === 'lp' && a.s === st % clipLen(cl)) applyAuto(i, a); });
     playLoopStep(tr, i, st, t);
     if (tr.stopped || !cl) return;
+    if (cl.grow && S.rec && st - cl.grow.q0 >= clipLen(cl) && clipLen(cl) < MAX_CLIP) { // recording past the end: one more bar
+      cl.len = Math.min(MAX_CLIP, clipLen(cl) + STEPS);
+      const re = x => { if (x.q !== undefined) x.s = wrap(x.q, cl.len); };
+      cl.notes.forEach(re); (cl.auto || []).forEach(re);
+    }
     const ps = st % clipLen(cl); // position inside this clip (clips can be longer or shorter than a bar)
     // sound changes apply right away so this step's notes already use the new sound
     (cl.auto || []).forEach(a => { if (a.s === ps && SOUND_AUTO.has(a.k)) applyAuto(i, a); });
@@ -1767,12 +1772,12 @@ function ensureClip(tr) {
   tr.active = slot; tr.stopped = false; tr.queued = null;
   if (S.rec) growClip(tr.clips[slot]);
 }
-/* A new clip recorded from empty grows while you record (up to MAX_CLIP); when REC ends, its length
+/* A new clip recorded from empty starts at 16 steps and grows a bar at a time while you record (up to MAX_CLIP); when REC ends, its length
    snaps to the nearest whole multiple of 16 steps (16 / 32 / 48) and anything past that end is dropped. */
 const playQ = () => lastPlayed ? lastPlayed.s + (AC.currentTime - lastPlayed.t) / stepDur() : 0; // position in 16ths since PLAY
 function growClip(cl) {
   if (!cl || cl.grow || cl.len || cl.notes.length || (cl.auto && cl.auto.length)) return; // only a new, empty clip
-  cl.len = MAX_CLIP; cl.grow = { q0: playing && lastPlayed ? Math.round(playQ()) : 0 };
+  cl.len = STEPS; cl.grow = { q0: playing && lastPlayed ? Math.round(playQ()) : 0 };
 }
 function growEnd() {
   const endQ = playQ(); let msg = null;
