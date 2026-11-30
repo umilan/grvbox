@@ -279,6 +279,7 @@
   .btn.pad.armon { background: var(--rec); color: var(--rec-ink); font-weight: 600; }
   .btn.pad.armoff { background: var(--arm-off); color: var(--arm-off-ink); }
   .btn.pad.faded { opacity: .5; } /* MUTE row while any track is soloed */
+  .btn.pad.multi { font-size: .78em; line-height: 1.05; }
   .btn.pad.alldim { background: var(--all-dim); color: var(--all-dim-ink); }
   .btn.pad.allkey { background: var(--all-key, var(--all-dim)); color: var(--all-key-ink, var(--all-dim-ink)); }
   .btn.pad.dim { background: var(--dim); color: var(--dim-ink); }
@@ -429,7 +430,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.80';
+const APP_VERSION = 'v2.81';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -3384,11 +3385,12 @@ function padDesc(r, c) {
         if (s >= L.len) return { label: '', tone: 'stepout' };
         const notes = cl ? cl.notes.filter(n => n.s === s && (!oneNoteOn(tr) || sameNote(tr, n.n))) : [];
         const auto = cl && (cl.auto || []).some(a => a.s === s); // • = FX automation on this step
-        const lab = (notes.length ? noteName(notes[0].n) + (notes.length > 1 ? '+' : '') : `${s + 1}`) + (auto ? ' •' : ''); // step numbers run through the whole clip (1 … 32)
+        const ns = [...new Set(notes.map(n => n.n))].sort((a, b) => b - a), shown = ns.length > 4 ? [...ns.slice(0, 3).map(noteName), `+${ns.length - 3}`] : ns.map(noteName); // every note, highest on top
+        const lab = (ns.length ? shown.join('\n') : `${s + 1}`) + (auto ? ' •' : ''); // step numbers run through the whole clip (1 … 32)
         const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s && !tokOff('playhead') ? 'seqhead' : notes.length || auto ? 'stepon' : 'step';
         if (clipboard && clipboard.kind === 'step' && clipboard.from[0] === curTrack && clipboard.from[1] === tr.active && clipboard.from[2] === s)
-          return { label: lab, tone: selBlink ? 'copied' : state }; // the copied step blinks green
-        return { label: lab, tone: tr.sel === s && selBlink ? 'stepsel' : state }; // selected step blinks
+          return { label: lab, tone: selBlink ? 'copied' : state, multi: ns.length > 2 }; // the copied step blinks green
+        return { label: lab, tone: tr.sel === s && selBlink ? 'stepsel' : state, multi: ns.length > 2 }; // selected step blinks
       }
       if (oneNotePad(tr, L, r, c)) return { label: tr.seqOne ? 'ONE NOTE\nON' : 'ONE\nNOTE', tone: 'octkey' }; // black, like the OCT keys
       const n = pianoNote(r - L.kbStart, c, L.pairs, L.base); // one-octave keyboard at the bottom
@@ -4037,6 +4039,7 @@ function renderPads() {
     const tone = d.tone === 'emptycur' && tokOff('column') ? 'empty' : d.tone; // theme: track column colour switched off
     if (tone !== 'white') b.classList.add(tone);
     b.classList.toggle('faded', !!d.faded);
+    b.classList.toggle('multi', !!d.multi); // several lines (a step's notes): smaller text
     b.classList.toggle('colhl', !!d.hl && !tokOff('column'));
     if (b.textContent !== (d.label || '')) b.textContent = d.label || '';
     const inactive = d.tone === 'off' || d.tone === 'gap';
