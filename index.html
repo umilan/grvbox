@@ -371,7 +371,7 @@
       <div class="row">Colours from <div class="hw" id="edMode" role="radiogroup" aria-label="Pick colours from"><button type="button" role="radio" data-m="palette">PALETTE</button><button type="button" role="radio" data-m="rgb">RGB</button></div></div>
       <div class="edrow note" id="edCols"></div>
       <div id="ioEdList"></div>
-      <div class="btns"><button type="button" id="ioEdReset">Reset all to defaults</button></div>
+      <div class="btns"><button type="button" id="ioEdReset">Reset all to defaults</button> <button type="button" id="ioEdExport" title="Copy this theme to the clipboard as text">Export</button></div>
     </div>
     <div id="ioMain">
     <section>
@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.75';
+const APP_VERSION = 'v2.76';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4980,6 +4980,22 @@ $io('ioSplit').addEventListener('change', e => { prefs.splitViews = e.target.che
 $io('ioOtherNotes').addEventListener('change', e => { prefs.otherNotes = e.target.checked; savePrefs(); if (appSettings) render(); });
 $io('ioEdBack').addEventListener('click', () => edOpen(false));
 $io('ioEdInfo').addEventListener('click', () => { const n = $io('ioEdNote'); n.hidden = !n.hidden; $io('ioEdInfo').setAttribute('aria-expanded', String(!n.hidden)); });
+// EXPORT: the theme as text on the clipboard (name, every colour as [css, LED], the switched-off ones)
+function themeText() {
+  const tk = currentTokens(), lines = TOKENS.map(([k]) => `    "${k}": ${JSON.stringify(tokOf(tk, k))}`);
+  return `{\n  "name": ${JSON.stringify(theme.name)},\n  "tokens": {\n${lines.join(',\n')}\n  },\n  "offs": ${JSON.stringify(tk.offs || [])}\n}`;
+}
+async function copyText(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+  (document.querySelector('dialog[open]') || document.body).append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
+}
+$io('ioEdExport').addEventListener('click', async () => {
+  const b = $io('ioEdExport'), ok = await copyText(themeText());
+  b.textContent = ok ? 'Copied \u2713' : 'Copy failed'; say(ok ? `Theme \u201c${theme.name}\u201d copied to the clipboard` : 'Could not copy to the clipboard');
+  setTimeout(() => { b.textContent = 'Export'; }, 1500);
+});
 $io('ioEdReset').addEventListener('click', () => { // forget the edits: back to the theme Custom was made from
   const from = Object.entries(THEMES).find(([id, t]) => id !== 'custom' && THEMES.custom && THEMES.custom.name === `Custom (from ${t.name})`);
   delete THEMES.custom; delete prefs.customTheme; prefs.theme = from ? from[0] : 'mono'; savePrefs();
