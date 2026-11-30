@@ -158,7 +158,7 @@
   .io { padding: 16px 18px 20px; }
   .io .iotabs { display: flex; margin: 12px 0 4px; } .io .iotabs button { flex: 1; }
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
-  .ktframe.inset { inset: auto; border-radius: 6px; }
+  .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
   #ioDlg, .lppal { --kt-h: 240; --kt-panel: hsl(var(--kt-h) 36.6% 8%); --kt-pop: hsl(var(--kt-h) 15% 15.7%);
     --kt-text: hsl(245 100% 92.4% / .85); --kt-dim: hsl(245 100% 88.4% / .62); --kt-label: hsl(245 100% 92.4% / .75);
@@ -481,7 +481,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.92';
+const APP_VERSION = 'v2.93';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;

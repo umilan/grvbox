@@ -13,6 +13,8 @@ if (window.KT_EMBED) { try { Object.defineProperty(navigator, 'requestMIDIAccess
   html.kt-settings-only #settings-panel { width: 100% !important; border-left: 0 !important; transition: none !important; }
   html.kt-settings-only .sp-header { display: none !important; }
   html.kt-settings-only .lpgrid-tabs { display: none !important; } /* (LP grid shows its own tabs above) */
+  html.kt-settings-only, html.kt-settings-only body, html.kt-settings-only #settings-panel, html.kt-settings-only .sp-body { background: transparent !important; } /* shows through to LP grid's panel */
+  html.kt-settings-only .sp-body { padding-left: 0 !important; padding-right: 0 !important; padding-top: 4px !important; }
 </style>"""
 assert s.count('<head>') == 1
 s = s.replace('<head>', head, 1)
