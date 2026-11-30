@@ -7,7 +7,12 @@ head = """<head>
 /* LP grid embed: inside LP grid (an iframe) keytones leaves MIDI alone (LP grid drives the Launchpad) */
 window.KT_EMBED = window.parent !== window;
 if (window.KT_EMBED) { try { Object.defineProperty(navigator, 'requestMIDIAccess', { value: undefined, configurable: true }); } catch (e) {} }
-</script>"""
+</script>
+<style>
+  html.kt-settings-only #app { display: none !important; }
+  html.kt-settings-only #settings-panel { width: 100% !important; border-left: 0 !important; transition: none !important; }
+  html.kt-settings-only .sp-header { display: none !important; }
+</style>"""
 assert s.count('<head>') == 1
 s = s.replace('<head>', head, 1)
 bridge = """<script>
@@ -25,6 +30,12 @@ if (window.KT_EMBED) {
     const d = e.data || {};
     if (e.source !== window.parent) return;
     if (d.kt === 'ver') { back.textContent = '\u2190 LP grid ' + d.v; return; }
+    if (d.kt === 'settingsOnly') { // LP grid's Settings > KEYTONES tab: only the settings panel, filling the frame
+      document.documentElement.classList.toggle('kt-settings-only', !!d.on);
+      const panel = document.getElementById('settings-panel'), sbtn = document.getElementById('settings-btn');
+      if (panel && sbtn && !!d.on !== panel.classList.contains('open')) sbtn.click();
+      return;
+    }
     if (d.kt !== 'algo') return;
     try {
       setPitchAlgo(d.id); algoSeen = d.id;
@@ -35,6 +46,7 @@ if (window.KT_EMBED) {
   });
   let last = '', algoSeen = null;
   setInterval(() => {
+    try { if (mode !== 'outside' && micActive) stopMic(); } catch (_) {} // a mic that finished opening after detection was switched off
     if (algoSeen === null) algoSeen = pitchAlgo;
     else if (pitchAlgo !== algoSeen) { algoSeen = pitchAlgo; window.parent.postMessage({ kt: 'algoNow', id: pitchAlgo }, '*'); } // picked on the keytones screen
     let notes = [];

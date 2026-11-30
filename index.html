@@ -156,6 +156,9 @@
   .io summary::before { content: '\25B8'; color: var(--screen-dim); transition: transform .15s; }
   .io details[open] summary::before { transform: rotate(90deg); }
   .io { padding: 16px 18px 20px; }
+  .io .iotabs { display: flex; margin: 12px 0 4px; } .io .iotabs button { flex: 1; }
+  #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
+  .ktframe.inset { inset: auto; border-radius: 6px; }
   .io header { display: flex; align-items: center; justify-content: space-between; }
   .io h2 { margin: 0; font-size: 17px; }
   .io h3 { margin: 18px 0 6px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--screen-dim); }
@@ -370,6 +373,8 @@
 <dialog id="ioDlg" aria-labelledby="ioTitle">
   <form method="dialog" class="io">
     <header><h2 id="ioTitle">Settings</h2><span class="hdbtns"><button type="button" class="info" id="ioEdInfo" hidden aria-label="About theme colours" aria-expanded="false" title="About theme colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5v.01"/></svg></button><button type="submit" class="x" aria-label="Close">&times;</button></span></header>
+    <div class="hw iotabs" id="ioTabs" role="tablist" aria-label="Settings for"><button type="button" role="tab" data-t="lp" aria-checked="true">LP GRID</button><button type="button" role="tab" data-t="kt" aria-checked="false">KEYTONES</button></div>
+    <div id="ioKt" hidden></div>
     <div id="ioEd" hidden>
       <div class="edhead"><button type="button" id="ioEdBack" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button><span id="ioEdName"></span></div>
       <p class="note" id="ioEdNote" hidden>The theme's colours; every button uses one of them. Changes show at once and are kept as the <b>Custom</b> theme. <b>PALETTE</b>: pick the Launchpad's own LED colours (exact on the hardware). <b>RGB</b>: any colour as hex + opacity (the Launchpad shows the nearest one). &#8634; puts one colour back to its default.</p>
@@ -434,7 +439,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.90';
+const APP_VERSION = 'v2.91';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4828,28 +4833,44 @@ startMidi(); // MIDI is on from the start (Chrome may ask once for permission)
    Tap the version number = show / hide the keytones screen. Grid settings pick its detection algorithm;
    the notes it detects light up on the KEYS page. It only runs (and only opens the mic) while its screen
    is open or an algorithm is picked. Inside LP grid it leaves MIDI alone. */
-let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set();
+let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set(), ktSet = false; // ktSet: Settings > KEYTONES tab open
+function ioTab(t) { // Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings panel, shown in the same place)
+  if (t === 'kt') edOpen(false);
+  document.querySelectorAll('#ioTabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.t === t)));
+  $io('ioMain').hidden = t === 'kt'; $io('ioKt').hidden = t !== 'kt';
+  ktSet = t === 'kt' && ioDlg.open; ktSync();
+}
+document.querySelectorAll('#ioTabs button').forEach(b => b.addEventListener('click', () => ioTab(b.dataset.t)));
+ioDlg.addEventListener('close', () => { if (ktSet) ioTab('lp'); });
+window.addEventListener('resize', () => { if (ktSet) ktSync(); });
 const ktBack = Object.assign(document.createElement('button'), { type: 'button', className: 'ktback', hidden: true, textContent: `\u2190 LP grid ${APP_VERSION}` });
 ktBack.addEventListener('click', () => ktToggle(false));
 document.body.append(ktBack);
-function ktPost() { if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'algo', id: prefs.ktAlgo || 'off', hidden: !ktUI }, '*'); }
+function ktPost() { if (ktFrame && ktReady && (prefs.ktAlgo !== 'off' || !ktUI)) ktFrame.contentWindow.postMessage({ kt: 'algo', id: prefs.ktAlgo || 'off', hidden: !ktUI }, '*'); } // (with detection OFF here, the keytones screen keeps its own choice)
 function ktSync() {
-  const need = ktUI || (prefs.ktAlgo && prefs.ktAlgo !== 'off');
+  const need = ktUI || ktSet || (prefs.ktAlgo && prefs.ktAlgo !== 'off');
   if (need && !ktFrame) {
     ktReady = false;
     ktFrame = Object.assign(document.createElement('iframe'), { src: 'keytones.html', className: 'ktframe', title: 'Keytones' });
     ktFrame.allow = 'microphone; autoplay';
     document.body.append(ktFrame);
   } else if (!need && ktFrame) { ktFrame.remove(); ktFrame = null; ktReady = false; if (ktNotes.size) { ktNotes = new Set(); render(); } }
-  if (ktFrame) ktFrame.classList.toggle('show', ktUI);
+  if (ktFrame) {
+    ktFrame.classList.toggle('show', ktUI || ktSet);
+    ktFrame.classList.toggle('inset', ktSet && !ktUI);
+    if (ktSet && !ktUI) { const b = $io('ioKt').getBoundingClientRect(); Object.assign(ktFrame.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' }); }
+    else Object.assign(ktFrame.style, { left: '', top: '', width: '', height: '' });
+    if (ktReady) ktFrame.contentWindow.postMessage({ kt: 'settingsOnly', on: ktSet && !ktUI }, '*');
+  }
+  ktPost();
   ktBack.hidden = true; // (the back button now sits in the keytones top bar)
-  if (ktFrame && (prefs.ktAlgo !== 'off' || !ktUI)) ktPost(); // (with detection OFF here, the keytones screen keeps its own choice)
+
 }
 function ktToggle(on = !ktUI) { ktUI = on; ktSync(); say(ktUI ? 'Keytones \u00b7 tap \u2190 LP grid to come back' : 'LP grid'); }
 window.addEventListener('message', e => {
   if (!ktFrame || e.source !== ktFrame.contentWindow) return;
   const d = e.data || {};
-  if (d.kt === 'ready') { ktReady = true; ktFrame.contentWindow.postMessage({ kt: 'ver', v: APP_VERSION }, '*'); if (prefs.ktAlgo !== 'off') ktPost(); }
+  if (d.kt === 'ready') { ktReady = true; ktFrame.contentWindow.postMessage({ kt: 'ver', v: APP_VERSION }, '*'); ktSync(); }
   else if (d.kt === 'back') ktToggle(false); // its \u2190 LP grid button (in the keytones top bar)
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
   else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage) renderPads(); }
