@@ -326,7 +326,8 @@
   .btn.pad.armoff { background: var(--arm-off); color: var(--arm-off-ink); }
   .btn.pad.faded { opacity: .5; } /* MUTE row while any track is soloed */
   .btn.pad.multi { font-size: .78em; line-height: 1.05; }
-  .blinkon .grid .btn.pad.ktdet.ktdet { background: var(--kt-det, #e8221b); color: var(--kt-det-ink, #fff); box-shadow: none; } /* a note keytones detects: blinks in its colour (over a pressed / played note too) */
+  .grid .btn.btn.pad.ktdet.ktdet { background: var(--kt-det, #e8221b); color: var(--kt-det-ink, #fff); box-shadow: none; filter: brightness(.5); transition: none; } /* detected notes stay on top (over pressed / played): bright \u2194 dim */
+  .blinkon .grid .btn.btn.pad.ktdet.ktdet { filter: none; } /* a note keytones detects: blinks in its colour (over a pressed / played note too) */
   .ktframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 900; background: #111; display: none; }
   .ktframe.show { display: block; }
   .ktback { position: fixed; left: 8px; bottom: 8px; z-index: 901; font: 600 12px/1 var(--font, system-ui); padding: 8px 10px; border-radius: 8px; border: 1px solid #555; background: #222d; color: #eee; cursor: pointer; }
@@ -483,7 +484,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.98';
+const APP_VERSION = 'v2.99';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4723,7 +4724,7 @@ function lpColor(el) {
     if (cl.contains('gap') || cl.contains('off') || cl.contains('octkey')) return 0;
     if (cl.contains('pasted')) return led('copied');
     if (cl.contains('colhl') && cl.contains('clipempty')) return led('emptyCur');
-    if (cl.contains('ktdet') && root.contains('blinkon')) return led('detected'); // a note keytones hears: blinks (over a pressed note too)
+    if (cl.contains('ktdet')) return root.contains('blinkon') ? led('detected') : ledDimHue(led('detected')); // a note keytones hears: blinks (over a pressed note too)
     if (cl.contains('down')) return root.contains('clearing') ? led('warning') : root.contains('duping') ? led('copied') : led('press');
     if (theme.tokens && theme.tokens.played && theme.tokens.played[1] && (cl.contains('nhit') || cl.contains('ohit') || cl.contains('hit')))
       return theme.tokens.played[1]; // a theme with its own LED colour for played notes
