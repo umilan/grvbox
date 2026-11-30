@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.78';
+const APP_VERSION = 'v2.79';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2093,9 +2093,20 @@ function holdKey(b, onTap, onHold) {
     onTap();
   });
 }
-// PLAY/STOP: tap = play or stop; hold = record on/off (starts playback)
+// PLAY/STOP: acts on press (key down): play or stop; keep holding = record on/off as well
 function playKey(b) {
-  holdKey(b, () => { if (playing) { stopPlay(); if (S.rec) setRec(false); } else startPlay(); }, () => setRec(!S.rec));
+  let isDown = false, holdT = null, rename = false;
+  pressable(b, () => {
+    isDown = true; b.classList.add('down'); audio();
+    rename = secondTap(b);
+    if (rename) return;
+    if (playing) { stopPlay(); if (S.rec) setRec(false); } else startPlay();
+    holdT = setTimeout(() => setRec(!S.rec), 600);
+  }, () => {
+    if (!isDown) return;
+    isDown = false; b.classList.remove('down'); clearTimeout(holdT);
+    if (rename) { rename = false; renameLater(b); }
+  });
 }
 function toggleKey(b, action) {
   b.setAttribute('aria-pressed', 'false');
