@@ -430,7 +430,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.82';
+const APP_VERSION = 'v2.83';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -763,7 +763,7 @@ function buildKit(k) {
 // One effect per track; parameters are levels 0–7 (vertical sliders on FX/EDIT page 2)
 const FX = [
   { n: 'OFF', p: [], d: [] },
-  { n: 'DELAY', p: ['MIX', 'TIME', 'FEEDBACK', 'TONE'], d: [3, 4, 3, 4] }, // TIME default 1/8.
+  { n: 'DELAY', p: ['MIX', 'TIME', 'FEEDBACK', 'TONE'], d: [3, 2, 3, 4] }, // TIME default 1/16.
   { n: 'REVERB', p: ['MIX', 'SIZE', 'DAMPING'], d: [3, 4, 3] },
   { n: 'DRIVE', p: ['MIX', 'AMOUNT', 'TONE', 'LEVEL'], d: [7, 3, 5, 4] },
   { n: 'FILTER', p: ['CUTOFF', 'RESO-\nNANCE', 'RATE', 'DEPTH'], d: [4, 3, 2, 0] },
