@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.68';
+const APP_VERSION = 'v2.69';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1075,7 +1075,7 @@ const PREFS = [
   { key: 'clockOut', label: 'CLOCK\nOUT', name: 'MIDI clock out' },
   { key: 'clockIn', label: 'CLOCK\nIN', name: 'MIDI clock in (follow an external tempo)' },
   { key: 'stopRow', label: 'STOP\nROW', name: 'CLIPS page: a STOP pad per track under the clip slots' },
-  { key: 'trackPages', label: 'TRACK\nPAGES', name: 'Tapping a track opens KEYS, again FX, again SND' },
+  { key: 'trackPages', label: 'TRACK\nPAGES', name: 'Tapping a track opens KEYS, again SND, again FX' },
   // row 2: XY pad smoothing as a 4-step slider (0 = off)
   { key: 'smoothLvl', value: 0, label: 'SMOOTH\nOFF', name: 'XY smoothing off' },
   { key: 'smoothLvl', value: 1, label: 'LOW', name: 'XY smoothing low' },
@@ -2313,10 +2313,10 @@ function octKey(r, c) {
   else if (activeMode === 1 && !page2) kb = !isLoopTrack(tr);          // SND keyboard
   return kb ? (c === 0 ? -1 : 1) : 0;
 }
-// TRACK PAGES (grid settings): a track tap opens KEYS; tapping the same track again goes on to FX, then SND, then KEYS again
+// TRACK PAGES (grid settings): a track tap opens KEYS; tapping the same track again goes on to SND, then FX, then KEYS again
 function trackPage(same) {
   const onPage = !(settings || appSettings || projPage || midiPage || xyPad);
-  const next = same && onPage ? ({ 3: 0, 0: 1 })[activeMode] ?? 3 : 3;
+  const next = same && onPage ? ({ 3: 1, 1: 0 })[activeMode] ?? 3 : 3;
   settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null;
   activeMode = next; page2 = mainPage2(next);
   releaseAll(); render(); say(`${labelOf(trackButtons[curTrack]).replace(/\n/g, ' ')} \u00b7 ${MODES[next]}`);
