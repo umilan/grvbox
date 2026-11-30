@@ -427,7 +427,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.65';
+const APP_VERSION = 'v2.66';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2065,7 +2065,12 @@ function playKey(b) {
 }
 function toggleKey(b, action) {
   b.setAttribute('aria-pressed', 'false');
-  b.addEventListener('click', () => { if (secondTap(b)) return renameLater(b); audio(); action(); });
+  onPress(b, () => { if (secondTap(b)) return renameLater(b); audio(); action(); });
+}
+// page / toggle keys act on press (key down), not on release; Enter / Space from the keyboard too
+function onPress(b, fn) {
+  b.addEventListener('pointerdown', e => { if (e.button > 0) return; fn(); });
+  b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); fn(); } });
 }
 
 /* ---------- tap tempo ---------- */
@@ -2240,7 +2245,7 @@ for (let r = 0; r < 10; r++) {
       b.textContent = MODES[i];
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', MODE_NAMES[i]);
-      b.addEventListener('click', () => {
+      onPress(b, () => {
         if (secondTap(b)) return renameLater(b);
         pickSection(i);
       });
