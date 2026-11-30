@@ -280,6 +280,10 @@
   .btn.pad.armoff { background: var(--arm-off); color: var(--arm-off-ink); }
   .btn.pad.faded { opacity: .5; } /* MUTE row while any track is soloed */
   .btn.pad.multi { font-size: .78em; line-height: 1.05; }
+  .grid .btn.pad.ktdet { background: var(--rec, #e8221b); color: var(--rec-ink, #fff); box-shadow: inset 0 0 0 3px #fff3; } /* a note keytones detects */
+  .ktframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 900; background: #111; display: none; }
+  .ktframe.show { display: block; }
+  .ktback { position: fixed; left: 8px; bottom: 8px; z-index: 901; font: 600 12px/1 var(--font, system-ui); padding: 8px 10px; border-radius: 8px; border: 1px solid #555; background: #222d; color: #eee; cursor: pointer; }
   .btn.pad.alldim { background: var(--all-dim); color: var(--all-dim-ink); }
   .btn.pad.allkey { background: var(--all-key, var(--all-dim)); color: var(--all-key-ink, var(--all-dim-ink)); }
   .btn.pad.dim { background: var(--dim); color: var(--dim-ink); }
@@ -430,7 +434,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.87';
+const APP_VERSION = 'v2.88';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1108,8 +1112,13 @@ PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the cur
 PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New songs use the built-in setup again' };
 PREFS[19] = { key: 'splitViews', label: 'SPLIT\nVIEWS', name: 'Launchpad and screen show their own pages' };
 PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND sliders (attack, decay, filters, gain, volume, glide) when picking another sound' };
+// note detection (keytones): OFF or one of its algorithms; detected notes show on the KEYS page
+[['off', 'DETECT\nOFF', 'Note detection off'], ['yin', 'M4\nYIN', 'M4 YIN \u00b7 single notes (tuner method)'], ['mpm', 'M5\nMPM', 'M5 MPM \u00b7 fast single-note lines'],
+ ['hpcp', 'P1\nHPCP', 'P1 HPCP \u00b7 chords, octave-blind'], ['nnls', 'P2\nNNLS', 'P2 NNLS \u00b7 chords'], ['cqtnmf', 'P3\nCQT', 'P3 CQT+NMF \u00b7 chords, quick changes'],
+ ['multif0', 'P4\nMULTI-F0', 'P4 Multi-F0 \u00b7 chords'], ['ensemble', 'P5\nENSEMBLE', 'P5 Ensemble \u00b7 chords, fewest wrong notes']]
+  .forEach(([id, label, name], i) => { PREFS[40 + i] = { key: 'ktAlgo', value: id, label, name: `Detection \u00b7 ${name}` }; });
 PREFS[55] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
-const prefs = { flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
+const prefs = { ktAlgo: 'off', flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
 if (prefs.smoothAmt !== undefined) { // older on/off + amount settings
   prefs.smoothLvl = prefs.smooth === false ? 0 : prefs.smoothAmt + 1;
@@ -2539,7 +2548,7 @@ function prefsDown(r, c) {
     try { localStorage.removeItem(TPL_KEY); } catch (e) {}
     return say('Template cleared \u00b7 new songs use the built-in setup');
   }
-  if (p.value !== undefined) { prefs[p.key] = p.value; savePrefs(); say(p.name); return; }
+  if (p.value !== undefined) { prefs[p.key] = p.value; savePrefs(); say(p.name); if (p.key === 'ktAlgo') ktSync(); return; }
   prefs[p.key] = !prefs[p.key];
   savePrefs();
   if (p.key === 'splitViews') { syncSplit(); const cb = document.getElementById('ioSplit'); if (cb) cb.checked = !!prefs.splitViews; }
@@ -4058,6 +4067,7 @@ function renderPads() {
     if (tone !== 'white') b.classList.add(tone);
     b.classList.toggle('faded', !!d.faded);
     b.classList.toggle('multi', !!d.multi); // several lines (a step's notes): smaller text
+    b.classList.toggle('ktdet', ktNotes.size > 0 && activeMode === 3 && !settings && !appSettings && !projPage && !midiPage && !xyPad && ktNotes.has(keysNote(r, c))); // detected by keytones
     b.classList.toggle('colhl', !!d.hl && !tokOff('column'));
     if (b.textContent !== (d.label || '')) b.textContent = d.label || '';
     const inactive = d.tone === 'off' || d.tone === 'gap';
@@ -4659,6 +4669,7 @@ function lpColor(el) {
     if (cl.contains('gap') || cl.contains('off') || cl.contains('octkey')) return 0;
     if (cl.contains('pasted')) return led('copied');
     if (cl.contains('colhl') && cl.contains('clipempty')) return led('emptyCur');
+    if (cl.contains('ktdet') && !cl.contains('down')) return led('rec'); // a note keytones hears
     if (cl.contains('down')) return root.contains('clearing') ? led('warning') : root.contains('duping') ? led('copied') : led('press');
     if (theme.tokens && theme.tokens.played && theme.tokens.played[1] && (cl.contains('nhit') || cl.contains('ohit') || cl.contains('hit')))
       return theme.tokens.played[1]; // a theme with its own LED colour for played notes
@@ -4813,6 +4824,37 @@ function ioLpDiag() {
 }
 startMidi(); // MIDI is on from the start (Chrome may ask once for permission)
 ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = APP_VERSION; });
+/* ---------- KEYTONES (umilan/keytones, embedded as keytones.html) ----------
+   Tap the version number = show / hide the keytones screen. Grid settings pick its detection algorithm;
+   the notes it detects light up on the KEYS page. It only runs (and only opens the mic) while its screen
+   is open or an algorithm is picked. Inside LP grid it leaves MIDI alone. */
+let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set();
+const ktBack = Object.assign(document.createElement('button'), { type: 'button', className: 'ktback', hidden: true, textContent: `\u2190 LP grid ${APP_VERSION}` });
+ktBack.addEventListener('click', () => ktToggle(false));
+document.body.append(ktBack);
+function ktPost() { if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'algo', id: prefs.ktAlgo || 'off', hidden: !ktUI }, '*'); }
+function ktSync() {
+  const need = ktUI || (prefs.ktAlgo && prefs.ktAlgo !== 'off');
+  if (need && !ktFrame) {
+    ktReady = false;
+    ktFrame = Object.assign(document.createElement('iframe'), { src: 'keytones.html', className: 'ktframe', title: 'Keytones' });
+    ktFrame.allow = 'microphone; autoplay';
+    document.body.append(ktFrame);
+  } else if (!need && ktFrame) { ktFrame.remove(); ktFrame = null; ktReady = false; if (ktNotes.size) { ktNotes = new Set(); render(); } }
+  if (ktFrame) ktFrame.classList.toggle('show', ktUI);
+  ktBack.hidden = !ktUI;
+  if (ktFrame && (prefs.ktAlgo !== 'off' || !ktUI)) ktPost(); // (with detection OFF here, the keytones screen keeps its own choice)
+}
+function ktToggle(on = !ktUI) { ktUI = on; ktSync(); say(ktUI ? 'Keytones \u00b7 tap \u2190 LP grid to come back' : 'LP grid'); }
+window.addEventListener('message', e => {
+  if (!ktFrame || e.source !== ktFrame.contentWindow) return;
+  const d = e.data || {};
+  if (d.kt === 'ready') { ktReady = true; if (prefs.ktAlgo !== 'off') ktPost(); }
+  else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
+  else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage) renderPads(); }
+});
+['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.cursor = 'pointer'; e.title = 'Keytones (note detection)'; e.addEventListener('click', () => ktToggle()); } });
+ktSync();
 // the gear opens / closes the settings sidebar (not modal: the grid keeps working while it's open)
 function ioOpen(on) {
   if (on && !ioDlg.open) { ioDlg.show(); ioAudio(); ioRefresh(); }
