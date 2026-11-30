@@ -429,7 +429,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.73';
+const APP_VERSION = 'v2.74';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -1233,7 +1233,8 @@ function rptFire(ti, n, t) {
   voice(ti, n, t, a.vel || 1).stop(t + RPT_DIVS[tr.rpt] * stepDur() * .85);
   if (S.rec && playing && lastPlayed && ti === curTrack) { // REC: every repeat is recorded
     ensureClip(tr);
-    const cl = tr.clips[tr.active], q = Math.round(lastPlayed.s + (t - lastPlayed.t) / stepDur()), s16 = wrap(q, clipLen(cl));
+    const cl = tr.clips[tr.active], q = Math.round(lastPlayed.s + (t - lastPlayed.t) / stepDur()); growFit(cl, q);
+    const s16 = wrap(q, clipLen(cl));
     cl.notes = cl.notes.filter(x => !(x.s === s16 && x.n === n));
     const note = { s: s16, n, len: 1, q };
     if ((a.vel || 1) < 1) note.v = +a.vel.toFixed(2);
@@ -1291,7 +1292,8 @@ function arpFire(ti, t, div, st) {
   voice(ti, n, t).stop(t + div * stepDur() * .85);
   if (st !== undefined && S.rec && playing && ti === curTrack) { // REC: the arpeggio is what gets recorded
     ensureClip(tr);
-    const cl = tr.clips[tr.active], s16 = wrap(st, clipLen(cl));
+    const cl = tr.clips[tr.active]; growFit(cl, st);
+    const s16 = wrap(st, clipLen(cl));
     cl.notes = cl.notes.filter(x => !(x.s === s16 && x.n === n));
     cl.notes.push({ s: s16, n, len: Math.max(1, Math.round(div)), skip: st, q: st });
   }
@@ -1640,11 +1642,6 @@ function playStep(st, t) {
     if (cl && !tr.stopped) (cl.auto || []).forEach(a => { if (a.k === 'lp' && a.s === st % clipLen(cl)) applyAuto(i, a); });
     playLoopStep(tr, i, st, t);
     if (tr.stopped || !cl) return;
-    if (cl.grow && S.rec && st - cl.grow.q0 >= clipLen(cl) && clipLen(cl) < MAX_CLIP) { // recording past the end: one more bar
-      cl.len = Math.min(MAX_CLIP, clipLen(cl) + STEPS);
-      const re = x => { if (x.q !== undefined) x.s = wrap(x.q, cl.len); };
-      cl.notes.forEach(re); (cl.auto || []).forEach(re);
-    }
     const ps = st % clipLen(cl); // position inside this clip (clips can be longer or shorter than a bar)
     // sound changes apply right away so this step's notes already use the new sound
     (cl.auto || []).forEach(a => { if (a.s === ps && SOUND_AUTO.has(a.k)) applyAuto(i, a); });
@@ -1713,6 +1710,7 @@ function recordAuto(ti, ev) {
   // the exact moment, not just the 16th: a swipe across a fader is kept as a movement (f = position inside the step)
   const pos = lastPlayed.s + (AC.currentTime - lastPlayed.t) / stepDur();
   const cl = tr.clips[tr.active];
+  growFit(cl, Math.floor(pos));
   const s = wrap(Math.floor(pos), clipLen(cl)), f = Math.round((pos - Math.floor(pos)) * 100) / 100;
   const same = a => a.k === ev.k && a.fx === ev.fx && a.i === ev.i && a.pc === ev.pc;
   cl.auto = (cl.auto || []).filter(a => !(a.s === s && same(a) && Math.abs((a.f || 0) - f) < .06));
@@ -1781,18 +1779,31 @@ function growClip(cl) {
   if (!cl || cl.grow || cl.len || cl.notes.length || (cl.auto && cl.auto.length)) return; // only a new, empty clip
   cl.len = STEPS; cl.grow = { q0: playing && lastPlayed ? Math.round(playQ()) : 0 };
 }
+// while recording: the clip only gets longer when something is recorded past its end (empty bars don't extend it)
+function growFit(cl, q) {
+  if (!cl || !cl.grow) return;
+  const need = Math.min(MAX_CLIP, (Math.floor((q - cl.grow.q0) / STEPS) + 1) * STEPS);
+  if (need <= clipLen(cl)) return;
+  cl.len = need;
+  cl.notes.concat(cl.auto || []).forEach(x => { if (x.q !== undefined) x.s = wrap(x.q, need); });
+}
 function growEnd() {
   const endQ = playQ(); let msg = null;
   S.tracks.forEach(tr => tr.clips.forEach(cl => {
     if (!cl || !cl.grow) return;
-    const q0 = cl.grow.q0, took = endQ - q0;
-    const L = Math.max(STEPS, Math.min(MAX_CLIP, Math.round(took / STEPS) * STEPS));
-    if (took < MAX_CLIP) { // (a longer take already wrapped round MAX_CLIP)
-      const keep = x => x.q === undefined || (x.q >= q0 - 1 && x.q - q0 < L);
-      const re = x => { if (x.q !== undefined) x.s = wrap(x.q, L); return x; };
-      cl.notes = cl.notes.filter(keep).map(re);
-      if (cl.auto) cl.auto = cl.auto.filter(keep).map(re);
+    const q0 = cl.grow.q0, took = endQ - q0, all = cl.notes.concat(cl.auto || []).filter(x => x.q !== undefined);
+    const Lend = Math.max(STEPS, Math.min(MAX_CLIP, Math.round(took / STEPS) * STEPS)); // where you ended the take
+    let L = MAX_CLIP;
+    if (!all.some(x => x.q - q0 >= MAX_CLIP)) { // (a take that wrapped round MAX_CLIP keeps all of it)
+      const keep = x => x.q === undefined || (x.q >= q0 - 1 && x.q - q0 < Lend);
+      cl.notes = cl.notes.filter(keep); if (cl.auto) cl.auto = cl.auto.filter(keep);
+      // bars with nothing recorded at the start or the end are left out
+      const bars = cl.notes.concat(cl.auto || []).filter(x => x.q !== undefined).map(x => Math.max(0, Math.floor((x.q - q0) / STEPS)));
+      const f = bars.length ? Math.min(...bars) : 0, l = bars.length ? Math.max(...bars) : 0;
+      L = (l - f + 1) * STEPS;
+      cl.notes.concat(cl.auto || []).forEach(x => { if (x.q !== undefined) x.q -= f * STEPS; });
     }
+    cl.notes.concat(cl.auto || []).forEach(x => { if (x.q !== undefined) x.s = wrap(x.q, L); });
     cl.len = L; delete cl.grow;
     msg = `Recording off \u00b7 clip length ${L} steps (${L / STEPS} bar${L > STEPS ? 's' : ''})`;
   }));
@@ -1823,6 +1834,7 @@ function recordOn(ti, n) {
   const now = AC.currentTime;
   const q = Math.round(lastPlayed.s + (now - lastPlayed.t) / stepDur());
   const cl = tr.clips[tr.active];
+  growFit(cl, q);
   const s16 = wrap(q, clipLen(cl));
   cl.notes = cl.notes.filter(x => !(x.s === s16 && x.n === n));
   const note = { s: s16, n, len: 1, q };
