@@ -6357,9 +6357,19 @@ build();
 <script>
 /* LP grid embed bridge: LP grid picks the algorithm; keytones sends back the notes it detects (MIDI numbers) */
 if (window.KT_EMBED) {
+  // back to LP grid: a button at the start of the top bar (before the status dot and the title)
+  const back = document.createElement('button');
+  back.type = 'button'; back.id = 'lpgrid-back'; back.textContent = '← LP grid';
+  back.style.cssText = 'flex:none;margin-right:10px;padding:5px 9px;border-radius:7px;border:1px solid #ffffff33;background:#ffffff14;color:inherit;font-size:12px;font-weight:600;line-height:1;letter-spacing:.04em;cursor:pointer;white-space:nowrap';
+  back.addEventListener('click', () => window.parent.postMessage({ kt: 'back' }, '*'));
+  const bar = document.getElementById('topbar'), title = document.getElementById('app-title');
+  if (title) back.style.fontFamily = getComputedStyle(title).fontFamily; // the top bar's own font
+  if (bar) bar.insertBefore(back, bar.firstChild);
   window.addEventListener('message', e => {
     const d = e.data || {};
-    if (e.source !== window.parent || d.kt !== 'algo') return;
+    if (e.source !== window.parent) return;
+    if (d.kt === 'ver') { back.textContent = '← LP grid ' + d.v; return; }
+    if (d.kt !== 'algo') return;
     try {
       setPitchAlgo(d.id); algoSeen = d.id;
       if (d.id !== 'off' && mode !== 'outside') setMode('outside');

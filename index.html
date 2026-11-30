@@ -434,7 +434,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.89';
+const APP_VERSION = 'v2.90';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4842,14 +4842,15 @@ function ktSync() {
     document.body.append(ktFrame);
   } else if (!need && ktFrame) { ktFrame.remove(); ktFrame = null; ktReady = false; if (ktNotes.size) { ktNotes = new Set(); render(); } }
   if (ktFrame) ktFrame.classList.toggle('show', ktUI);
-  ktBack.hidden = !ktUI;
+  ktBack.hidden = true; // (the back button now sits in the keytones top bar)
   if (ktFrame && (prefs.ktAlgo !== 'off' || !ktUI)) ktPost(); // (with detection OFF here, the keytones screen keeps its own choice)
 }
 function ktToggle(on = !ktUI) { ktUI = on; ktSync(); say(ktUI ? 'Keytones \u00b7 tap \u2190 LP grid to come back' : 'LP grid'); }
 window.addEventListener('message', e => {
   if (!ktFrame || e.source !== ktFrame.contentWindow) return;
   const d = e.data || {};
-  if (d.kt === 'ready') { ktReady = true; if (prefs.ktAlgo !== 'off') ktPost(); }
+  if (d.kt === 'ready') { ktReady = true; ktFrame.contentWindow.postMessage({ kt: 'ver', v: APP_VERSION }, '*'); if (prefs.ktAlgo !== 'off') ktPost(); }
+  else if (d.kt === 'back') ktToggle(false); // its \u2190 LP grid button (in the keytones top bar)
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
   else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage) renderPads(); }
 });
