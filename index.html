@@ -430,7 +430,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.86';
+const APP_VERSION = 'v2.87';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -2617,11 +2617,11 @@ async function saveProject(slot, overwrite) {
    audio file (kept in this browser). Tap a loaded slot to play it on the selected track: it is stretched
    to fill its bars at the current tempo and restarts on the bar. Audio is fetched and decoded on first use. */
 const LOOP_DEFAULTS = [
-  { name: 'AMEN', bars: 16, src: 'loops/amen.wav' },
-  { name: 'JUNGLE 170', bars: 4, src: 'loops/jungle-170.wav' },
-  { name: 'PANSPOTS', bars: 1, src: 'loops/panspots-160.wav' },
-  { name: 'BEAT', bars: 1, src: 'loops/beat.wav' },
-  { name: 'WEIRD PERC', bars: 8, src: 'loops/weird-perc-150.wav' },
+  { name: 'AMEN', bars: 2, src: 'loops/amen.mp3' }, // the first 2 bars of the break
+  { name: 'JUNGLE 170', bars: 4, src: 'loops/jungle-170.mp3' },
+  { name: 'PANSPOTS', bars: 1, src: 'loops/panspots-160.mp3' },
+  { name: 'BEAT', bars: 1, src: 'loops/beat.mp3' },
+  { name: 'WEIRD PERC', bars: 8, src: 'loops/weird-perc-150.mp3' },
 ];
 const loopSlots = Array(32).fill(null).map((_, i) => (LOOP_DEFAULTS[i] ? { ...LOOP_DEFAULTS[i], buf: null } : null));
 let loopTarget = -1;
