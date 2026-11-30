@@ -430,7 +430,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v2.81';
+const APP_VERSION = 'v2.82';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -774,14 +774,14 @@ const FX = [
 
 /* ============================== STATE ============================== */
 const STEPS = 16;      // a bar of 16ths (clip launches, click)
-const MAX_CLIP = 48;   // clips can be 1–48 steps long (← → on the CLIPS page)
+const MAX_CLIP = 64;   // clips can be 1–64 steps long (← → on the CLIPS page)
 const clipLen = cl => (cl && cl.len) || STEPS;
 const wrap = (q, n) => ((q % n) + n) % n;
 // Step edit layout: the steps take 2, 4 or 6 rows (below the 2 preview rows)
+// clips longer than 32 steps are shown zoomed out: each pad = z steps, so they always fit 32 pads (64 steps = 32 pads of 2)
 function stepLayout(cl) {
-  const len = clipLen(cl), rows = len <= 16 ? 2 : len <= 32 ? 4 : 6;
-  // steps from row 3; a one-octave keyboard on the bottom two rows while there's room (gap rows between are empty)
-  return { len, stepEnd: 2 + rows, kbStart: rows === 6 ? 8 : 6, pairs: rows === 6 ? 0 : 1, base: S.oct + 1 };
+  const len = clipLen(cl), z = Math.ceil(len / 32), pads = Math.ceil(len / z), rows = pads <= 16 ? 2 : 4;
+  return { len, z, pads, stepEnd: 2 + rows, kbStart: 6, pairs: 1, base: S.oct + 1 };
 }
 // Effects are combined: fxOn[i] switches effect i on, fxP[i] holds its settings, fxFocus is the one being edited
 function newTrack(preset, fxs = []) {
@@ -1996,14 +1996,17 @@ const mods = { clear: false, dup: false };
 let clipboard = null; // { clip, from: [track, slot] } after DUP + tap on a clip
 // the slot a copy was placed in shows the success colour for a moment
 // DUP in the step editor: tap a step to copy its notes (and automation), then tap or swipe over steps to paste
-function stepDup(tr, s, info) {
+// the steps one step-editor pad stands for: [s0, s1)
+function padSteps(L, r, c) { const k = (r - 2) * 8 + c, s0 = k * L.z; return { k, s0, s1: Math.min(L.len, s0 + L.z) }; }
+function stepDup(tr, s, info, z = 1) {
   const cl0 = tr.clips[tr.active];
   if (s >= clipLen(cl0)) return say('Past the clip end');
   if (!clipboard) {
     fnKeys.DUP._markUsed?.(false);
-    const notes = cl0 ? cl0.notes.filter(n => n.s === s) : [], auto = cl0 ? (cl0.auto || []).filter(a => a.s === s) : [];
+    const inR = x => x.s >= s && x.s < s + z;
+    const notes = cl0 ? cl0.notes.filter(inR) : [], auto = cl0 ? (cl0.auto || []).filter(inR) : [];
     if (!notes.length && !auto.length) return say('Nothing to copy in that step');
-    clipboard = { kind: 'step', notes: JSON.parse(JSON.stringify(notes)), auto: JSON.parse(JSON.stringify(auto)), from: [curTrack, tr.active, s] };
+    clipboard = { kind: 'step', z, notes: notes.map(n => ({ ...n, s: n.s - s })), auto: auto.map(a => ({ ...a, s: a.s - s })), from: [curTrack, tr.active, s] };
     return say(`Step ${s + 1} copied · tap or swipe over steps to paste it`);
   }
   const [ft, fa, fs] = clipboard.from;
@@ -2011,8 +2014,9 @@ function stepDup(tr, s, info) {
   if (!pasting) commit();
   ensureClip(tr);
   const cl = tr.clips[tr.active];
-  cl.notes = cl.notes.filter(n => n.s !== s).concat(clipboard.notes.map(n => ({ ...n, s })));
-  cl.auto = (cl.auto || []).filter(a => a.s !== s).concat(clipboard.auto.map(a => ({ ...a, s })));
+  const w = Math.max(z, clipboard.z || 1), len = clipLen(cl), out = x => !(x.s >= s && x.s < s + w);
+  cl.notes = cl.notes.filter(out).concat(clipboard.notes.map(n => ({ ...n, s: s + n.s })).filter(n => n.s < len));
+  cl.auto = (cl.auto || []).filter(out).concat(clipboard.auto.map(a => ({ ...a, s: s + a.s })).filter(a => a.s < len));
   pasting = true; fnKeys.DUP._markUsed?.(false);
   flashPasted(pads[info.r][info.c]);
 }
@@ -3381,16 +3385,16 @@ function padDesc(r, c) {
       if (tr.loop >= 0 && loopSlots[tr.loop]) return loopEditDesc(tr, r, c); // audio loop track: loop edit
       const cl = tr.clips[tr.active], L = stepLayout(cl);
       if (r < L.kbStart) { // steps, 8 per row from row 3; pads past the clip's end are dark (hold one to extend)
-        const s = (r - 2) * 8 + c;
+        const { s0: s, s1 } = padSteps(L, r, c), inR = x => x.s >= s && x.s < s1; // (zoomed out: a pad = several steps)
         if (s >= L.len) return { label: '', tone: 'stepout' };
-        const notes = cl ? cl.notes.filter(n => n.s === s && (!oneNoteOn(tr) || sameNote(tr, n.n))) : [];
-        const auto = cl && (cl.auto || []).some(a => a.s === s); // • = FX automation on this step
+        const notes = cl ? cl.notes.filter(n => inR(n) && (!oneNoteOn(tr) || sameNote(tr, n.n))) : [];
+        const auto = cl && (cl.auto || []).some(inR); // • = FX automation on this step
         const ns = [...new Set(notes.map(n => n.n))].sort((a, b) => b - a), shown = ns.length > 4 ? [...ns.slice(0, 3).map(noteName), `+${ns.length - 3}`] : ns.map(noteName); // every note, highest on top
         const lab = (ns.length ? shown.join('\n') : `${s + 1}`) + (auto ? ' •' : ''); // step numbers run through the whole clip (1 … 32)
-        const state = playing && cl && !tr.stopped && curStep >= 0 && curStep % L.len === s && !tokOff('playhead') ? 'seqhead' : notes.length || auto ? 'stepon' : 'step';
-        if (clipboard && clipboard.kind === 'step' && clipboard.from[0] === curTrack && clipboard.from[1] === tr.active && clipboard.from[2] === s)
+        const state = playing && cl && !tr.stopped && curStep >= 0 && inR({ s: curStep % L.len }) && !tokOff('playhead') ? 'seqhead' : notes.length || auto ? 'stepon' : 'step';
+        if (clipboard && clipboard.kind === 'step' && clipboard.from[0] === curTrack && clipboard.from[1] === tr.active && inR({ s: clipboard.from[2] }))
           return { label: lab, tone: selBlink ? 'copied' : state, multi: ns.length > 2 }; // the copied step blinks green
-        return { label: lab, tone: tr.sel === s && selBlink ? 'stepsel' : state, multi: ns.length > 2 }; // selected step blinks
+        return { label: lab, tone: tr.sel >= 0 && inR({ s: tr.sel }) && selBlink ? 'stepsel' : state, multi: ns.length > 2 }; // selected step blinks
       }
       if (oneNotePad(tr, L, r, c)) return { label: tr.seqOne ? 'ONE NOTE\nON' : 'ONE\nNOTE', tone: 'octkey' }; // black, like the OCT keys
       const n = pianoNote(r - L.kbStart, c, L.pairs, L.base); // one-octave keyboard at the bottom
@@ -3719,16 +3723,16 @@ function padDown(r, c) {
       } else if (tr.loop >= 0 && loopSlots[tr.loop]) {
         loopEditDown(tr, r, c, info);
       } else if (r < stepLayout(tr.clips[tr.active]).kbStart) {
-        const s = (r - 2) * 8 + c;
-        if (mods.dup || (clipboard && clipboard.kind === 'step')) { stepDup(tr, s, info); break; } // DUP: copy a step, paint it onto others
+        const SL = stepLayout(tr.clips[tr.active]), { s0: s, s1 } = padSteps(SL, r, c), z = SL.z, inR = x => x.s >= s && x.s < s + z;
+        if (mods.dup || (clipboard && clipboard.kind === 'step')) { stepDup(tr, s, info, z); break; } // DUP: copy a step, paint it onto others
         if (mods.clear) { // CLEAR + tap (or swipe over) steps: every note and automation on that step goes
           fnKeys.CLEAR._markUsed?.();
           const cl = tr.clips[tr.active];
-          const one = oneNoteOn(tr), hit = n => n.s === s && (!one || sameNote(tr, n.n)); // ONE NOTE: only that note goes
-          if (!cl || !(cl.notes.some(hit) || (!one && (cl.auto || []).some(a => a.s === s)))) { say(`Step ${s + 1} is already empty`); break; }
+          const one = oneNoteOn(tr), hit = n => inR(n) && (!one || sameNote(tr, n.n)); // ONE NOTE: only that note goes
+          if (!cl || !(cl.notes.some(hit) || (!one && (cl.auto || []).some(inR)))) { say(`Step ${s + 1} is already empty`); break; }
           commit();
-          cl.notes = cl.notes.filter(n => !hit(n)); if (!one) cl.auto = (cl.auto || []).filter(a => a.s !== s);
-          if (tr.sel === s) tr.sel = -1;
+          cl.notes = cl.notes.filter(n => !hit(n)); if (!one) cl.auto = (cl.auto || []).filter(a => !inR(a));
+          if (tr.sel >= 0 && inR({ s: tr.sel })) tr.sel = -1;
           say(`Step ${s + 1} cleared`); break;
         }
         // hold a step pad = the clip ends there (works past the current end too)
@@ -3736,9 +3740,10 @@ function padDown(r, c) {
           info.held = true;
           commit();
           ensureClip(tr);
-          tr.clips[tr.active].len = s + 1;
-          if (tr.sel > s) tr.sel = -1;
-          say(`Clip ${tr.active + 1} length \u00b7 ${s + 1} steps`);
+          const nl = Math.min(MAX_CLIP, s + z);
+          tr.clips[tr.active].len = nl;
+          if (tr.sel >= nl) tr.sel = -1;
+          say(`Clip ${tr.active + 1} length \u00b7 ${nl} steps`);
           render();
         }, 600);
         // tap: empty step = add the last note \u00b7 a step with notes = select it \u00b7 the selected step = clear it
@@ -3748,15 +3753,15 @@ function padDown(r, c) {
           ensureClip(tr);
           const cl = tr.clips[tr.active];
           if (oneNoteOn(tr)) { // ONE NOTE: a tap adds or removes just that note on the step
-            const i = cl.notes.findIndex(n => n.s === s && sameNote(tr, n.n));
-            if (i >= 0) cl.notes.splice(i, 1);
+            const hit = n => inR(n) && sameNote(tr, n.n);
+            if (cl.notes.some(hit)) cl.notes = cl.notes.filter(n => !hit(n));
             else { cl.notes.push({ s, n: tr.last, len: 1 }); voice(curTrack, tr.last, AC.currentTime).stop(AC.currentTime + .2); }
             return;
           }
-          const has = cl.notes.some(n => n.s === s);
-          if (!has) { cl.notes.push({ s, n: tr.last, len: 1 }); tr.sel = s; voice(curTrack, tr.last, AC.currentTime).stop(AC.currentTime + .2); }
-          else if (tr.sel !== s) tr.sel = s;
-          else { cl.notes = cl.notes.filter(n => n.s !== s); cl.auto = (cl.auto || []).filter(a => a.s !== s); say(`Step ${s + 1} cleared`); }
+          const first = cl.notes.filter(inR).sort((a, b) => a.s - b.s)[0];
+          if (!first) { cl.notes.push({ s, n: tr.last, len: 1 }); tr.sel = s; voice(curTrack, tr.last, AC.currentTime).stop(AC.currentTime + .2); }
+          else if (!(tr.sel >= 0 && inR({ s: tr.sel }))) tr.sel = first.s; // zoomed out: the pad's first step with notes
+          else { cl.notes = cl.notes.filter(n => !inR(n)); cl.auto = (cl.auto || []).filter(a => !inR(a)); tr.sel = -1; say(`Step ${s + 1} cleared`); }
         };
       } else {
         const L = stepLayout(tr.clips[tr.active]);
@@ -3829,8 +3834,9 @@ function onState(r, c) {
   if (activeMode === 2 && page2 && r >= 2) {
     const tr = S.tracks[curTrack], cl = tr.clips[tr.active], L = stepLayout(cl);
     if (tr.loop >= 0 && loopSlots[tr.loop]) return null;
-    if (r >= L.kbStart || (r - 2) * 8 + c >= L.len) return null;
-    return !!cl && cl.notes.some(n => n.s === (r - 2) * 8 + c);
+    const { s0, s1 } = padSteps(L, r, c);
+    if (r >= L.kbStart || s0 >= L.len) return null;
+    return !!cl && cl.notes.some(n => n.s >= s0 && n.s < s1);
   }
   return null;
 }
