@@ -484,7 +484,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.01';
+const APP_VERSION = 'v3.02';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4344,6 +4344,7 @@ function applyLayout() {
     const put = (el, p) => { if (el && p) { el.style.gridRow = p.r; el.style.gridColumn = p.c; el._hw = p.hw; } };
     const P = at(fnKeys.PLAY), R = at(fnKeys.REC), SO = at(fnKeys.LOAD), SA = at(fnKeys.SAVE), SE = at(fnKeys.SET2);
     put(fnKeys.PLAY, SO); put(fnKeys.REC, SA); put(fnKeys.SET2, P); put(fnKeys.LOAD, R); put(fnKeys.SAVE, SE);
+    const D = at(fnKeys.DUP), U = at(fnKeys.UNDO); put(fnKeys.DUP, U); put(fnKeys.UNDO, D); // v3.02: UNDO third, DUP fifth
   }
   lpByHw = new Map([...grid.children].filter(el => el._hw).map(el => [el._hw, el]));
   lpLeds.clear(); // repaint every LED in the new layout
