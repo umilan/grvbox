@@ -81,7 +81,7 @@ bridge = """<script>
     try { if (mode === 'outside' && pitchAlgo !== 'off') notes = [...paSoundingNow().keys()].sort((a, b) => a - b); } catch (_) {}
     const k = notes.join(',');
     if (k !== lastNotes) { lastNotes = k; toLp({ kt: 'notes', notes }); }
-  }, 40);
+  }, 20); // (detected notes reach LP grid within 20 ms)
   // Settings tabs: LP GRID (LP grid's own Settings, shown in the LP view) / KEYTONES (this panel)
   const body = document.querySelector('#settings-panel .sp-body');
   if (body) {

@@ -466,6 +466,8 @@
       <h3>Audio</h3>
       <label class="row">Output <select id="ioAudioOut"></select></label>
       <label class="row">Input <select id="ioAudioIn" aria-label="Audio input (recording loops)"></select></label>
+      <label class="row">Record offset <span class="bright"><input type="range" id="ioRecOff" min="-50" max="150" step="5" aria-label="Record offset (ms)"><span id="ioRecOffV"></span></span></label>
+      <p class="note" id="ioLatNote">Notes you record are moved back by the time the sound takes to reach you. Raise the offset if they still land late.</p>
       <p class="note" id="ioAudioNote"></p>
       <button type="button" id="ioNames" class="link">Show device names</button>
     </section>
@@ -484,7 +486,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.02';
+const APP_VERSION = 'v3.03';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -996,7 +998,10 @@ function refreshMidiInputs(access) {
     const slot = slotFor(inp.name);
     if (slot === 'off') { inp.onmidimessage = null; return; }
     midiInputs.push({ id: inp.id, name: inp.name || 'MIDI in', slot });
-    inp.onmidimessage = e => onMidi(slot, e.data, inp.name);
+    inp.onmidimessage = e => { // the message's own time, on the audio clock (for recording)
+      recAt = AC && e.timeStamp ? AC.currentTime - Math.max(0, Math.min(.2, (performance.now() - e.timeStamp) / 1000)) : null;
+      try { onMidi(slot, e.data, inp.name); } finally { recAt = null; }
+    };
   });
   const lp = midiInputs.find(m => m.slot === 'lp');
   lpDetected = lp ? lp.name : '';
@@ -1677,18 +1682,33 @@ function refreshTimedFx() {
 /* ============================== SEQUENCER ============================== */
 let playing = false, step = 0, nextT = 0, timer = null, curStep = -1, lastPlayed = null;
 const visQ = [];
+// sequencer clock: ticks every 25 ms from a worker, so a busy screen or a background tab can't delay the
+// scheduling (falls back to a timer where workers aren't allowed)
+let tickWorker = null;
+function tickStart() {
+  try {
+    if (!tickWorker) tickWorker = new Worker(URL.createObjectURL(new Blob(['let t=null;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),25)}'], { type: 'text/javascript' })));
+    let ticked = false;
+    const fallback = () => { if (tickWorker) { tickWorker.terminate(); tickWorker = null; } if (playing && timer === 'worker') timer = setInterval(schedule, 25); };
+    tickWorker.onmessage = () => { ticked = true; if (playing) schedule(); };
+    tickWorker.onerror = fallback; // (a page that blocks workers: back to the timer)
+    setTimeout(() => { if (!ticked) fallback(); }, 300);
+    tickWorker.postMessage(1); return 'worker';
+  } catch (e) { tickWorker = null; return setInterval(schedule, 25); }
+}
+function tickStop(t) { if (t === 'worker') { if (tickWorker) tickWorker.postMessage(0); } else clearInterval(t); }
 function startPlay() {
   audio();
   S.tracks.forEach(t => { if (t.loop >= 0) ensureLoopBuf(t.loop); }); // fetch loop audio as playback starts
   playing = true; step = 0; nextT = AC.currentTime + .06; nudge = 0; nudgeSteps = 0; visQ.length = 0; lastPlayed = null;
   if (prefs.clockOut) sendAll([0xfa], nextT);
-  timer = setInterval(schedule, 25);
+  timer = tickStart();
   schedule();
   syncFnKeys(); render();
 }
 function stopPlay() {
   if (prefs.clockOut && playing) sendAll([0xfc]);
-  playing = false; clearInterval(timer); curStep = -1; visQ.length = 0;
+  playing = false; tickStop(timer); curStep = -1; visQ.length = 0;
   S.tracks.forEach(stopLoop);
   S.tracks.forEach(t => { if (t.queued !== null && t.queued !== 'stop') { t.active = t.queued; t.stopped = false; } t.queued = null; });
   S.tracks.forEach(t => { // STOP also lets go of latched notes (arp, repeat, sustained); keys still held keep playing
@@ -1794,7 +1814,7 @@ function recordAuto(ti, ev) {
   const tr = S.tracks[ti];
   ensureClip(tr);
   // the exact moment, not just the 16th: a swipe across a fader is kept as a movement (f = position inside the step)
-  const pos = lastPlayed.s + (AC.currentTime - lastPlayed.t) / stepDur();
+  const pos = lastPlayed.s + (AC.currentTime - recLat() - lastPlayed.t) / stepDur(); // (where you heard it)
   const cl = tr.clips[tr.active];
   growFit(cl, Math.floor(pos));
   const s = wrap(Math.floor(pos), clipLen(cl)), f = Math.round((pos - Math.floor(pos)) * 100) / 100;
@@ -1897,6 +1917,11 @@ function growEnd() {
   return msg;
 }
 // Live recording: quantize to the nearest 16th
+// LATENCY: you play to what you hear, which comes out outputLatency after the audio clock schedules it;
+// recorded notes are placed where you heard the beat (+ Settings > Audio > Record offset). MIDI notes use
+// their own timestamps (recAt), so a busy screen doesn't push them late.
+let recAt = null; // audio-clock time of the MIDI message being handled (null = now)
+const recLat = () => ((AC && (AC.outputLatency || AC.baseLatency)) || 0) + (prefs.recOffset || 0) / 1000;
 function recordOn(ti, n) {
   if (S.tracks[ti].arp) { // ARP on: the arpeggiated notes are recorded instead (REC WAITS still starts on the first note)
     if (S.rec && S.recArm && !playing) { S.recArm = false; startPlay(); }
@@ -1917,7 +1942,7 @@ function recordOn(ti, n) {
   if (!(S.rec && playing && lastPlayed)) return null;
   const tr = S.tracks[ti];
   ensureClip(tr); // no UNDO step per note: the whole recording is one UNDO step (taken when REC goes on)
-  const now = AC.currentTime;
+  const now = (recAt ?? AC.currentTime) - recLat(); // when what you heard was played
   const q = Math.round(lastPlayed.s + (now - lastPlayed.t) / stepDur());
   const cl = tr.clips[tr.active];
   growFit(cl, q);
@@ -1927,7 +1952,7 @@ function recordOn(ti, n) {
   if (pressVel < 1 && !tr.fullVel) note.v = +pressVel.toFixed(2); // played softer than full
   if (q >= step) note.skip = q; // not scheduled yet: don't double the live note
   cl.notes.push(note);
-  return { note, t0: now };
+  return { note, t0: AC.currentTime };
 }
 function recordOff(r) {
   if (!r) return;
@@ -1948,8 +1973,8 @@ const MODE_NAMES = MODES;
 const TOP = ['PLAY/STOP', 'REC', 'REDO', 'UNDO', 'X', 'MIDI', 'CLICK', 'TAP TEMPO'];
 
 function pressable(b, onDown, onUp) {
-  b.addEventListener('pointerdown', e => { try { b.setPointerCapture?.(e.pointerId); } catch (_) {} onDown(); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, onUp));
+  b.addEventListener('pointerdown', e => { try { b.setPointerCapture?.(e.pointerId); } catch (_) {} onDown(); lpPaintEl(b); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { onUp(); lpPaintEl(b); }));
   b.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); onDown(); } });
   b.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') onUp(); });
   b.addEventListener('blur', onUp);
@@ -3515,7 +3540,7 @@ function padDown(r, c) {
   held.set(id, info);
   document.documentElement.classList.toggle('clearing', !!mods.clear); // pressed pads turn red while CLEAR is on
   document.documentElement.classList.toggle('duping', !mods.clear && (!!mods.dup || !!clipboard)); // … and green while DUP is on
-  pads[r][c].classList.add('down'); pads[r][c]._downAt = performance.now(); clearTimeout(pads[r][c]._upT);
+  pads[r][c].classList.add('down'); pads[r][c]._downAt = performance.now(); clearTimeout(pads[r][c]._upT); lpPaintEl(pads[r][c]);
   if (midiPage) { midiDown(r, c); render(); return; }
   if (projPage) { projDown(r, c); render(); return; }
   if (appSettings) { prefsDown(r, c); render(); return; }
@@ -3895,8 +3920,8 @@ function padUp(r, c) {
   if (!info) return;
   { // keep the pressed colour visible for at least 150 ms, so a quick tap still shows
     const el = pads[r][c], left = 150 - (performance.now() - (el._downAt || 0));
-    if (left > 0) el._upT = setTimeout(() => { if (!held.has(id)) el.classList.remove('down'); }, left);
-    else el.classList.remove('down');
+    if (left > 0) el._upT = setTimeout(() => { if (!held.has(id)) { el.classList.remove('down'); lpPaintEl(el); } }, left);
+    else { el.classList.remove('down'); lpPaintEl(el); }
   }
   if (info.v) info.v.stop(AC.currentTime);
   if (info.rec) recordOff(info.rec);
@@ -4843,6 +4868,11 @@ function lpPaint() {
   } catch (e) { if (lpDiag.err !== e.message) { lpDiag.err = e.message; ioLpDiag(); } lpLeds.clear(); } // keep trying
 }
 setInterval(lpPaint, 50);
+// a pressed / released button's LED goes out at once (the 50 ms repaint does the rest)
+function lpPaintEl(el) {
+  if (!lpOut || lpTesting || lpView || !el || !el._hw) return;
+  try { const col = lpColor(el); if (lpLeds.get(el._hw) === col) return; lpLeds.set(el._hw, col); lpOut.send([lpIsPad(el._hw) ? 0x90 : 0xb0, el._hw, lpDimmed(col)]); lpDiag.sent++; } catch (e) {}
+}
 setTimeout(() => { if (prefs.splitViews) syncSplit(); }, 0);
 addEventListener('pagehide', () => { if (lpOut) try { lpByHw.forEach((el, id) => lpOut.send([lpIsPad(id) ? 0x90 : 0xb0, id, 0])); } catch (e) {} });
 
@@ -4868,7 +4898,14 @@ async function ioAudio() {
   note.textContent = !canPick ? 'This browser can only play through the system output (Chrome and Edge can pick one).'
     : unnamed ? 'Device names are hidden until you allow the microphone once (nothing is recorded).' : '';
 }
+function ioLat() {
+  const v = prefs.recOffset || 0, out = AC ? Math.round(((AC.outputLatency || AC.baseLatency) || 0) * 1000) : null;
+  $io('ioRecOff').value = v; $io('ioRecOffV').textContent = `${v > 0 ? '+' : ''}${v} ms`;
+  $io('ioLatNote').textContent = `Notes you record are moved back by the time the sound takes to reach you${out !== null ? ` (now ${out} ms)` : ''}, plus this offset. Raise it if they still land late, lower it if early.`;
+}
+$io('ioRecOff').addEventListener('input', e => { prefs.recOffset = +e.target.value; savePrefs(); ioLat(); });
 function ioRefresh() {
+  ioLat();
   if (!ioDlg.open) return;
   const st = { idle: 'MIDI is off.', asking: 'Waiting for permission\u2026', ok: 'MIDI is on.', unavailable: 'MIDI isn\u2019t available here (try Chrome or Edge, or the GitHub Pages version).' }[midiStatus];
   $io('ioMidiState').textContent = st;
