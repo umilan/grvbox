@@ -484,7 +484,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.00';
+const APP_VERSION = 'v3.01';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -492,7 +492,7 @@ addEventListener('error', e => {
   d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#5a1410;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 system-ui,sans-serif';
   d.textContent = `Something went wrong (${APP_VERSION}): ${e.message}. `;
   const b = document.createElement('button'); b.textContent = 'Reset app settings and reload'; b.style.cssText = 'margin-left:6px;padding:4px 8px';
-  b.onclick = () => { try { localStorage.removeItem('groovebox-prefs'); } catch (_) {} location.reload(); }; // songs and loops are kept
+  b.onclick = () => { try { localStorage.removeItem('groovebox-prefs'); } catch (_) {} location.reload(); }; // projects and loops are kept
   d.append(b); document.body.append(d);
 }); // shown in the grid's top-left corner; bumped with every change
 
@@ -503,7 +503,7 @@ const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
 // Sound parameters, each stored as a level 0–7 (one vertical slider each on INST/SND page 2)
 // SND page 2 sliders: ATTACK, DECAY (hyperbolic, top = hold), CUTOFF, RESONANCE, GAIN (drive), VOLUME.
 // Column \u2192 index in a sound's L array. L[8] = new decay, L[9] = gain; L[2], L[3], L[6] (old sustain, release,
-// punch) stay as the preset's hidden character, so saved songs keep sounding the same.
+// punch) stay as the preset's hidden character, so saved projects keep sounding the same.
 const SND_COLS = [0, 8, 4, 10, 5, 9, 7, 11];
 // a picked preset's levels; with KEEP SND SETTINGS (grid settings) the SND page sliders keep the values of the sound before
 function presetL(i, oldL) {
@@ -825,7 +825,7 @@ const FX = [
   { n: 'TREM', p: ['RATE', 'DEPTH'], d: [4, 4] },
   { n: 'CRUSH', p: ['MIX', 'BITS'], d: [7, 3] },
 ];
-// sliders whose direction changed in v2.85 (project format 3): fx name \u2192 slider index; older songs get 7 \u2212 value
+// sliders whose direction changed in v2.85 (project format 3): fx name \u2192 slider index; older projects get 7 \u2212 value
 const FLIPPED = { FILTER: 2, CHORUS: 1, TREM: 0 };
 
 /* ============================== STATE ============================== */
@@ -863,12 +863,12 @@ S.tracks[7].clips[0] = { notes: [{ s: 0, n: 48, len: 1 }] }; // one launch step:
 S.tracks[7].active = 0;
 S.tracks[7].lp = { v: 2, speed: 3, start: 0, frac: 3, pitch: 3 };
 
-/* ---------- built-in songs (songs page slots 1\u20138) ----------
-   Slot 1 (EMPTY) is the song the app starts with; slot 2 START has a few example clips; slots 3\u20138 are demos. They are never written to your storage:
-   saving into one of these slots puts your song there instead, and deleting your save brings the demo back. */
+/* ---------- built-in projects (projects page slots 1\u20138) ----------
+   Slot 1 (EMPTY) is the project the app starts with; slot 2 START has a few example clips; slots 3\u20138 are demos. They are never written to your storage:
+   saving into one of these slots puts your project there instead, and deleting your save brings the demo back. */
 const FXI = n => FX.findIndex(f => f.n === n);
 // spec: { bpm, swing, tracks: [{ p: preset, fx: { DELAY: [mix, time, fb, tone] \u2026 }, notes: [[step, note, len]], len, vol, loop, lp }] }
-function makeSong(spec) {
+function makeProject(spec) {
   const st = { v: 3, bpm: spec.bpm, swing: spec.swing || 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   spec.tracks.forEach(d => {
     const fx = Object.keys(d.fx || {}).map(FXI), t = newTrack(d.p, fx);
@@ -939,13 +939,13 @@ const DEMO_SPECS = {
     { p: 18, notes: [[4, 67], [12, 64]], fx: { DELAY: [3, 6, 4, 4] }, vol: 2 },
     { p: 23, notes: [[8, 48, 8]], fx: { REVERB: [6, 7, 3] }, vol: 2 } ] },
 };
-const DEMOS = { 1: { name: 'START', data: '' } }; // slot 2 = the song the app starts with (filled in below)
-Object.entries(DEMO_SPECS).forEach(([slot, spec]) => { DEMOS[slot] = { name: spec.name, data: JSON.stringify(makeSong(spec)) }; });
+const DEMOS = { 1: { name: 'START', data: '' } }; // slot 2 = the project the app starts with (filled in below)
+Object.entries(DEMO_SPECS).forEach(([slot, spec]) => { DEMOS[slot] = { name: spec.name, data: JSON.stringify(makeProject(spec)) }; });
 
 DEMOS[1].data = JSON.stringify(projectState());
-// slot 1 = EMPTY, the song the app starts with: no clips; one track per SND tab — 1 drum kit, 2 bass, 3 synth,
+// slot 1 = EMPTY, the project the app starts with: no clips; one track per SND tab — 1 drum kit, 2 bass, 3 synth,
 // 4 pad, 5 real instrument, 6 hit, 7 FX sound, 8 the first audio loop
-function emptySong() {
+function emptyProject() {
   const st = { v: 3, bpm: 120, swing: 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   for (let i = 0; i < 8; i++) {
     const t = newTrack(i >= 1 && i <= 6 ? SND_TABS[i][0] : 0);
@@ -956,7 +956,7 @@ function emptySong() {
   }
   return st;
 }
-DEMOS[0] = { name: 'EMPTY', data: JSON.stringify(emptySong()) };
+DEMOS[0] = { name: 'EMPTY', data: JSON.stringify(emptyProject()) };
 S.tracks = JSON.parse(DEMOS[0].data).tracks.map(d => Object.assign(newTrack(d.preset), d)); // start with it
 
 let curTrack = 0;     // T1–T4
@@ -1157,9 +1157,9 @@ const PREFS = [
   { key: 'smoothLvl', value: 3, label: 'HIGH', name: 'XY smoothing high' },
 ];
 const PREFS_KEY = 'groovebox-prefs';
-// row 3: new-song template (sounds, kits, loops, FX, mix, ARP, tempo of the current song; clips left out)
-PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-song template' };
-PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New songs use the built-in setup again' };
+// row 3: new-project template (sounds, kits, loops, FX, mix, ARP, tempo of the current project; clips left out)
+PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-project template' };
+PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New projects use the built-in setup again' };
 PREFS[19] = { key: 'splitViews', label: 'SPLIT\nVIEWS', name: 'Launchpad and screen show their own pages' };
 PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND sliders (attack, decay, filters, gain, volume, glide) when picking another sound' };
 // note detection (keytones): OFF or one of its algorithms; detected notes show on the KEYS page
@@ -1170,6 +1170,7 @@ PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND s
 PREFS[55] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
 const prefs = { ktAlgo: 'off', flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
+if (prefs.lastSong !== undefined) { if (prefs.lastProject === undefined) prefs.lastProject = prefs.lastSong; delete prefs.lastSong; } // v3.01: songs are projects
 if (prefs.smoothAmt !== undefined) { // older on/off + amount settings
   prefs.smoothLvl = prefs.smooth === false ? 0 : prefs.smoothAmt + 1;
   delete prefs.smooth; delete prefs.smoothAmt;
@@ -1535,7 +1536,7 @@ function curve(fn) { const n = 2048, a = new Float32Array(n); for (let i = 0; i 
 // DELAY TIME = echo spacing; the RATE sliders = one LFO cycle.
 const SYNC = {
   DELAY: { 1: [.25, .5, 1, 2, 3, 4, 8, 16] }, // 1/64 … 1 BAR
-  FILTER: { 2: [.5, 1, 2, 4, 8, 16, 32, 64] }, // every time slider: shortest at the bottom (v2.85; songs saved before are flipped on load)
+  FILTER: { 2: [.5, 1, 2, 4, 8, 16, 32, 64] }, // every time slider: shortest at the bottom (v2.85; projects saved before are flipped on load)
   CHORUS: { 1: [.5, 1, 2, 4, 8, 16, 32, 64] },
   TREM: { 0: [.5, 2 / 3, 1, 4 / 3, 2, 3, 4, 8] },
 };
@@ -1638,7 +1639,7 @@ const FX_ORDER = [3, 7, 4, 5, 6, 1, 2];
 // Mute / solo: a track sounds when it isn't muted and either nothing is soloed or it is soloed
 const VOL = [.25, .5, .75, 1, 1.25, 1.5]; // MIX fader levels (6 rows): 100 % is the default, 150 % at the top
 const VOL_DEFAULT = 3;
-// songs saved before v1.40 used levels .1 .3 .5 .7 .85 1 (top = 100 %): map them to the nearest new level
+// projects saved before v1.40 used levels .1 .3 .5 .7 .85 1 (top = 100 %): map them to the nearest new level
 const VOL_OLD = [.1, .3, .5, .7, .85, 1];
 const volFromOld = i => { const g = VOL_OLD[i] ?? 1; let best = 0; VOL.forEach((v, j) => { if (Math.abs(v - g) < Math.abs(VOL[best] - g)) best = j; }); return best; };
 const volPct = t => Math.round(VOL[t.vol] * 100);
@@ -1901,7 +1902,7 @@ function recordOn(ti, n) {
     if (S.rec && S.recArm && !playing) { S.recArm = false; startPlay(); }
     return null;
   }
-  if (S.rec && S.recArm && !playing) { // armed: this note starts the song, recorded on step 1
+  if (S.rec && S.recArm && !playing) { // armed: this note starts the project, recorded on step 1
     S.recArm = false;
     startPlay();
     const tr = S.tracks[ti];
@@ -2285,7 +2286,7 @@ for (let r = 0; r < 10; r++) {
       b.id = `btn-${r}-left`;
       b.className = 'btn fn spare';
       b.textContent = 'ABCDEFGH'[r - 1];
-      if (r === 1) { b.textContent = 'A\nSONGS'; fnKeys.LOAD = b; b.setAttribute('aria-pressed', 'false'); holdKey(b, () => openProjects('load'), openSettings); } // hold = SETTINGS (LP MINI has no H)
+      if (r === 1) { b.textContent = 'A\nPROJECTS'; fnKeys.LOAD = b; b.setAttribute('aria-pressed', 'false'); holdKey(b, () => openProjects('load'), openSettings); } // hold = SETTINGS (LP MINI has no H)
       else if (r === 2) { // SAVE: tap = arm (blinks), tap again = save + fast flashing for a bar; hold = cancel
         b.textContent = 'B\nSAVE'; fnKeys.SAVE = b; b.classList.add('ok'); // SAVE on = success colour (green)
         holdKey(b, toggleSavePick, cancelSave);
@@ -2472,10 +2473,10 @@ function shiftTrans(d) {
   say(`Transpose ${S.transpose > 0 ? '+' : ''}${S.transpose}`);
 }
 function shiftOct(d) {
-  if (projPage) { // songs page: \u2191 next page of slots, \u2193 previous
+  if (projPage) { // projects page: \u2191 next page of slots, \u2193 previous
     projBank = Math.max(0, Math.min(projPages() - 1, projBank + (d > 0 ? 1 : -1))); render();
     const n = projPerPage();
-    return say(`Songs ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)}`);
+    return say(`Projects ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)}`);
   }
   S.oct = Math.max(0, Math.min(5, S.oct + d)); render(); say(`Octave ${S.oct}`); }
 function setRec(on) {
@@ -2570,13 +2571,13 @@ function settingsDown(r, c) {
 const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
 const TPL_KEY = 'groovebox-template';
-function songTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+function projectTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r === 5 ? 6 : r === 6 ? 5 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden); PRO: the detection row sits next to the bottom too
 function prefsDesc(r, c) {
   const p = prefAt(r, c);
   if (!p) return { tone: 'off' };
   if (p.action) { // one-shot actions (a pressed pad flashes)
-    const has = !!songTemplate();
+    const has = !!projectTemplate();
     if (p.action === 'tplSave') return { label: p.label, tone: has ? 'sel' : 'white' }; // lit = a template is saved
     return { label: p.label, tone: has ? 'white' : 'empty' };
   }
@@ -2590,13 +2591,13 @@ function prefsDown(r, c) {
   if (p.action === 'tplSave') {
     const t = projectState();
     t.tracks.forEach(tr => { tr.clips = Array(8).fill(null); tr.active = -1; tr.stopped = false; }); // the setup, not the music
-    try { localStorage.setItem(TPL_KEY, JSON.stringify(t)); say('Template saved \u00b7 new songs (tap an empty song slot) start with this setup'); }
+    try { localStorage.setItem(TPL_KEY, JSON.stringify(t)); say('Template saved \u00b7 new projects (tap an empty project slot) start with this setup'); }
     catch (e) { say('Couldn\u2019t save the template (browser storage full?)'); }
     return;
   }
   if (p.action === 'tplReset') {
     try { localStorage.removeItem(TPL_KEY); } catch (e) {}
-    return say('Template cleared \u00b7 new songs use the built-in setup');
+    return say('Template cleared \u00b7 new projects use the built-in setup');
   }
   if (p.value !== undefined) { prefs[p.key] = p.value; savePrefs(); say(p.name); if (p.key === 'ktAlgo') { toHost({ lp: 'algo', id: p.value }); ktSync(); } return; }
   prefs[p.key] = !prefs[p.key];
@@ -2634,10 +2635,10 @@ let projStore = {
     }
   } catch (e) { /* keep browser storage */ }
   try { projects = await projStore.load(); } catch (e) { projects = {}; }
-  // reopen the song you had last (loaded or saved), so the songs page shows it as the current one
-  const last = prefs.lastSong;
+  // reopen the project you had last (loaded or saved), so the projects page shows it as the current one
+  const last = prefs.lastProject;
   if (last >= 0 && currentProj < 0 && (projects[last] || DEMOS[last])) { loadProject(last); hist.length = 0; } // nothing to undo at start
-  else if (currentProj < 0) { // first start: song 1 (EMPTY, or your own save in that slot)
+  else if (currentProj < 0) { // first start: project 1 (EMPTY, or your own save in that slot)
     if (projects[0]) { loadProject(0); hist.length = 0; } else currentProj = 0;
   }
   if (projPage) render();
@@ -2656,7 +2657,7 @@ function applyProject(p) {
   });
   if (!p.v || p.v < 3) flipOldRates(p); // time sliders now run shortest \u2192 longest from the bottom
   ['bpm', 'swing', 'clickSnd', 'clickVel', 'oct', 'transpose'].forEach(k => { if (p[k] !== undefined) S[k] = p[k]; });
-  S.tracks.forEach(stopLoop); // a loop from the song before must not keep playing
+  S.tracks.forEach(stopLoop); // a loop from the project before must not keep playing
   p.tracks.forEach((d, i) => { if (S.tracks[i]) Object.assign(S.tracks[i], d, { queued: null, sel: -1 }); });
   S.tracks.forEach(t => FX.forEach((f, i) => { const a = t.fxP[i] || (t.fxP[i] = [...f.d]); f.d.forEach((v, k) => { if (a[k] === undefined) a[k] = v; }); })); // sliders added later get their defaults
   S.tracks.forEach(t => { if (t.loop >= 0) ensureLoopBuf(t.loop); });
@@ -2665,9 +2666,10 @@ function applyProject(p) {
 }
 async function saveProject(slot, overwrite) {
   const rec = { savedAt: Date.now(), data: JSON.stringify(projectState()) };
+  const nm = (projects[slot] && projects[slot].name) || projNames[slot]; if (nm) rec.name = nm; // (its name stays)
   try {
     await projStore.put(slot, rec);
-    projects[slot] = rec; currentProj = slot; rememberSong();
+    projects[slot] = rec; currentProj = slot; rememberProject();
     say(`Project ${slot + 1} ${overwrite ? 'overwritten' : 'saved'} (${projStore.where})`);
   } catch (e) { say(`Couldn't save project ${slot + 1}: ${e?.code === 'quota_exceeded' ? 'storage is full' : 'try again'}`); }
   render();
@@ -3075,9 +3077,9 @@ function loopEditDown(tr, r, c, info) {
 }
 // B / SAVE: tap saves over the current project (the one last saved or loaded), or into the first
 // free slot if there is none; hold saves into the first free slot as a new project
-// SAVE: tap = arm it (blinks green, you stay where you are); tap again = save the song into its slot
-// (the current song's, or the first free one), confirmed by fast flashing for one bar. Hold SAVE = cancel.
-// While SAVE is armed you can also tap a slot on the songs page (A) to save there instead.
+// SAVE: tap = arm it (blinks green, you stay where you are); tap again = save the project into its slot
+// (the current project's, or the first free one), confirmed by fast flashing for one bar. Hold SAVE = cancel.
+// While SAVE is armed you can also tap a slot on the projects page (A) to save there instead.
 let saveArmed = false, saveConfirmT = null;
 function toggleSavePick() {
   if (saveConfirmT) return; // still confirming the last save
@@ -3119,25 +3121,25 @@ function quickSave(asNew) {
   let slot = projTarget >= 0 && !projects[projTarget] ? projTarget : !asNew && currentProj >= 0 ? currentProj : -1;
   projTarget = -1;
   if (slot < 0) for (let i = 0; i < PROJ_SLOTS; i++) if (!projects[i]) { slot = i; break; }
-  if (slot < 0) return say('All 128 song slots are full · delete one on the SONGS page (CLEAR + tap)');
+  if (slot < 0) return say('All 128 project slots are full · delete one on the PROJECTS page (CLEAR + tap)');
   saveProject(slot, !!projects[slot]);
 }
-// a new song: the start song's instruments and settings, with every clip removed
-function blankSong() {
-  const tpl = songTemplate(); // your template (SETTINGS \u2192 SAVE AS TEMPLATE), else the built-in setup
+// a new project: the start project's instruments and settings, with every clip removed
+function blankProject() {
+  const tpl = projectTemplate(); // your template (SETTINGS \u2192 SAVE AS TEMPLATE), else the built-in setup
   if (tpl) return tpl;
-  const p = JSON.parse(DEMOS[0].data); // the EMPTY song's instruments
+  const p = JSON.parse(DEMOS[0].data); // the EMPTY project's instruments
   p.tracks.forEach(t => { t.clips = Array(8).fill(null); t.active = -1; t.stopped = false; });
   return p;
 }
-function rememberSong() { prefs.lastSong = currentProj; savePrefs(); }
+function rememberProject() { prefs.lastProject = currentProj; savePrefs(); }
 function loadProject(slot) {
   try {
     commit(); // UNDO brings back what you had before loading
     const demo = !projects[slot] && DEMOS[slot];
     applyProject(JSON.parse(demo ? demo.data : projects[slot].data));
-    currentProj = slot; rememberSong();
-    say(demo ? `Song ${slot + 1} \u00b7 ${demo.name} loaded (built-in)` : `Project ${slot + 1} loaded`);
+    currentProj = slot; rememberProject();
+    say(demo ? `Project ${slot + 1} \u00b7 ${demo.name} loaded (built-in)` : `Project ${slot + 1} loaded`);
   } catch (e) { say(`Couldn't load project ${slot + 1}`); }
   render();
 }
@@ -3145,14 +3147,14 @@ async function deleteProject(slot) {
   try {
     await projStore.del(slot);
     delete projects[slot];
-    if (currentProj === slot) { currentProj = -1; rememberSong(); }
+    if (currentProj === slot) { currentProj = -1; rememberProject(); }
     say(`Project ${slot + 1} deleted`);
   } catch (e) { say(`Couldn't delete project ${slot + 1}`); }
   render();
 }
-// 128 song slots on two pages of 64; \u2191 / \u2193 switch pages while the songs page is open
+// 128 project slots on two pages of 64; \u2191 / \u2193 switch pages while the projects page is open
 let projBank = 0;
-// songs page grid: LP PRO = 8 per row (64 a page); LP MINI = 7 per row in its visible 7\u00d77 (49 a page), so
+// projects page grid: LP PRO = 8 per row (64 a page); LP MINI = 7 per row in its visible 7\u00d77 (49 a page), so
 // nothing is hidden and slot 1 is always top-left. Returns -1 for a pad outside the visible area.
 const projPerPage = () => isMini() ? 56 : 64;
 const projPages = () => Math.ceil(PROJ_SLOTS / projPerPage());
@@ -3162,28 +3164,53 @@ function projSlotAt(r, c) {
   return vr < 0 || vr > 6 ? -1 : projBank * 56 + vr * 8 + c;
 }
 let projTarget = -1; // an empty slot you tapped: SAVE saves there
+// project names: a saved project keeps its name in its record (so it travels with your account);
+// built-in and unsaved slots keep theirs in this browser. Double-tap a slot on the PROJECTS page (on screen) to rename it.
+const PROJ_NAMES_KEY = 'groovebox-project-names';
+let projNames = {}; try { projNames = JSON.parse(localStorage.getItem(PROJ_NAMES_KEY) || '{}'); } catch (e) {}
+const projName = slot => (projects[slot] && projects[slot].name) || projNames[slot] || (!projects[slot] && DEMOS[slot] ? DEMOS[slot].name : '');
+function renameProject(slot, b) {
+  document.querySelector('.rename')?.remove();
+  const rect = b.getBoundingClientRect(), inp = document.createElement('input');
+  inp.className = 'rename'; inp.maxLength = 24; inp.value = projName(slot); inp.setAttribute('aria-label', `Project ${slot + 1} name`);
+  Object.assign(inp.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+  let done = false;
+  const finish = async save => {
+    if (done) return; done = true; inp.remove();
+    if (!save) return;
+    const v = inp.value.trim().slice(0, 24);
+    if (projects[slot]) { // saved: into its record
+      const rec = { ...projects[slot] }; if (v) rec.name = v; else delete rec.name;
+      try { await projStore.put(slot, rec); projects[slot] = rec; } catch (e) { return say(`Couldn't rename project ${slot + 1}`); }
+    } else { if (v) projNames[slot] = v; else delete projNames[slot]; try { localStorage.setItem(PROJ_NAMES_KEY, JSON.stringify(projNames)); } catch (e) {} }
+    say(v ? `Project ${slot + 1} \u00b7 ${v}` : `Project ${slot + 1} \u00b7 name removed`); render();
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+  document.body.appendChild(inp); inp.focus(); inp.select();
+}
 function projDesc(r, c) {
   const slot = projSlotAt(r, c);
   if (slot < 0 || slot >= PROJ_SLOTS) return { tone: 'off' };
-  if ((slot === projTarget || slot === currentProj) && !projects[slot] && !DEMOS[slot]) return { label: `${slot + 1}\nNEW`, tone: 'sel' }; // the new (unsaved) song
-  if (!projects[slot] && DEMOS[slot]) return { label: `${slot + 1}\n${DEMOS[slot].name}`, tone: slot === currentProj ? 'sel' : 'light' }; // built-in
-  if (!projects[slot]) return { label: `${slot + 1}`, tone: 'dim' };       // empty slot
-  return { label: `P${slot + 1}`, tone: slot === currentProj ? 'sel' : 'light' }; // the current song uses the active colour
+  if ((slot === projTarget || slot === currentProj) && !projects[slot] && !DEMOS[slot]) return { label: `${slot + 1}\nNEW`, tone: 'sel' }; // the new (unsaved) project
+  if (!projects[slot] && DEMOS[slot]) return { label: `${slot + 1}\n${projName(slot)}`, tone: slot === currentProj ? 'sel' : 'light' }; // built-in
+  if (!projects[slot]) return { label: projNames[slot] ? `${slot + 1}\n${projNames[slot]}` : `${slot + 1}`, tone: 'dim' };       // empty slot
+  return { label: projName(slot) ? `${slot + 1}\n${projName(slot)}` : `P${slot + 1}`, tone: slot === currentProj ? 'sel' : 'light' }; // the current project uses the active colour
 }
 // LOAD page: tap a saved slot to load it. SAVE page: tap any slot to save there (replaces what was in it).
 // CLEAR + tap deletes a save on either page.
 function projDown(r, c) {
   const slot = projSlotAt(r, c);
   if (slot < 0 || slot >= PROJ_SLOTS) return;
-  if (mods.clear) { fnKeys.CLEAR._markUsed?.(); if (projects[slot]) deleteProject(slot); else say(DEMOS[slot] ? 'Built-in song \u00b7 save over it to replace it' : 'That slot is empty'); return; }
+  if (mods.clear) { fnKeys.CLEAR._markUsed?.(); if (projects[slot]) deleteProject(slot); else say(DEMOS[slot] ? 'Built-in project \u00b7 save over it to replace it' : 'That slot is empty'); return; }
   if (projPage === 'save') { saveProject(slot, !!projects[slot]); projPage = 'load'; render(); return; }
   if (saveArmed) { saveArmed = false; saveProject(slot, !!projects[slot]); confirmSave(); return; } // armed SAVE + tap a slot = save there
-  if (!projects[slot] && !DEMOS[slot]) { // empty slot: start a new, empty song here (SAVE saves it into this slot)
-    if (slot === currentProj) return say(`Slot ${slot + 1} \u00b7 new song (not saved yet)`);
-    commit(); // UNDO brings back the song you had
-    applyProject(blankSong());
-    currentProj = slot; projTarget = -1; rememberSong();
-    say(`Slot ${slot + 1} \u00b7 new song${songTemplate() ? ' from your template' : ''} \u00b7 SAVE to keep it`);
+  if (!projects[slot] && !DEMOS[slot]) { // empty slot: start a new, empty project here (SAVE saves it into this slot)
+    if (slot === currentProj) return say(`Slot ${slot + 1} \u00b7 new project (not saved yet)`);
+    commit(); // UNDO brings back the project you had
+    applyProject(blankProject());
+    currentProj = slot; projTarget = -1; rememberProject();
+    say(`Slot ${slot + 1} \u00b7 new project${projectTemplate() ? ' from your template' : ''} \u00b7 SAVE to keep it`);
     render();
     return;
   }
@@ -3884,7 +3911,7 @@ function padUp(r, c) {
    the new one, on pages where that makes sense: keys and frets, sliders and faders. */
 const drag = new Map(); // pointerId → [r, c]
 // Swiping works on every page: each pad the finger enters is pressed as if tapped.
-// Only the SONGS page is left out, so a swipe can't load song after song.
+// Only the PROJECTS page is left out, so a swipe can't load project after project.
 function slideOK(r, c) {
   return !projPage;
 }
@@ -3916,6 +3943,11 @@ function padPointer(b, pr, pc) {
   b.addEventListener('pointerdown', e => {
     try { b.setPointerCapture?.(e.pointerId); } catch (_) {}
     drag.set(e.pointerId, [pr, pc]);
+    if (projPage && e.isTrusted && !hwPress) { // PROJECTS page, on screen: double-tap a slot = rename it
+      const slot = projSlotAt(pr, pc), now = performance.now(), last = b._projTap;
+      b._projTap = { t: now, slot };
+      if (last && last.slot === slot && now - last.t < 400 && slot >= 0 && slot < PROJ_SLOTS) { b._projTap = null; drag.delete(e.pointerId); setTimeout(() => renameProject(slot, b), 0); return; }
+    }
     padDown(pr, pc);
   });
   b.addEventListener('pointermove', e => {
@@ -4148,15 +4180,15 @@ function instName(tr) {
 // SETTINGS is part of the section group: while it's open no section is lit
 function openSettings() { appSettings = true; projPage = false; midiPage = false; settings = false; releaseAll(); render(); }
 function openProjects(mode) {
-  if (projPage === mode && isMini()) { // LP MINI: SONGS again = next page of song slots
+  if (projPage === mode && isMini()) { // LP MINI: PROJECTS again = next page of project slots
     projBank = (projBank + 1) % projPages(); render();
     const n = projPerPage();
-    return say(`Songs ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)} \u00b7 SONGS again for the next page`);
+    return say(`Projects ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)} \u00b7 PROJECTS again for the next page`);
   }
   if (!projPage) projBank = currentProj >= 0 ? Math.floor(currentProj / projPerPage()) : 0; projPage = mode; appSettings = false; midiPage = false; settings = false; releaseAll(); render(); }
 // Section buttons (and their keys): pick a section; the selected one again flips to its page 2
 function pickSection(i) {
-  // a page with no exit button of its own (settings, songs, MIDI, XY pad): the lit section key is BACK,
+  // a page with no exit button of its own (settings, projects, MIDI, XY pad): the lit section key is BACK,
   // returning to the page you came from; another section key goes to that section
   if (settings || appSettings || projPage || midiPage) {
     settings = false; appSettings = false; projPage = false; midiPage = false;
@@ -4232,7 +4264,7 @@ function renderScreen() {
                    : `MIDI in · pick each track's input · ${midiInputs.length ? midiInputs.length + ' device(s) found' : 'no MIDI devices connected'} · tap MIDI again for ARP & LATCH`)
     : midiStatus === 'asking' ? 'MIDI · asking for access…' : 'MIDI · MIDI devices are not available in this browser view (KBD still works)';
   const bank = `${projBank * projPerPage() + 1}\u2013${Math.min(PROJ_SLOTS, projBank * projPerPage() + projPerPage())} (\u2191\u2193)`;
-  if (projPage === 'load') sub = `Songs ${bank} (${projStore.where}) · tap a saved song to load it · CLEAR+tap = delete`;
+  if (projPage === 'load') sub = `Projects ${bank} (${projStore.where}) · tap a saved project to load it · CLEAR+tap = delete`;
   if (projPage === 'save') sub = `Save project ${bank} (${projStore.where}) · tap a slot (replaces it) · CLEAR+tap = delete`;
   if (clipboard) sub = clipboard.kind === 'step' ? 'Step copied · tap or swipe over steps to paste · DUP cancels' : 'Clip copied · tap or swipe over slots to place it · DUP cancels';
   if (mods.dup && !clipboard) sub = 'DUP · tap a clip (or a step in the editor) to copy it';
@@ -4259,16 +4291,16 @@ function render() {
 const miniView = { up: false, right: false }; // (VIEW shifts were removed in v2.31: always the bottom 7 rows)
 function toggleMiniView(which) {
   if (!isMini()) return say('VIEW shifts only exist in the LP MINI layout');
-  if (projPage) { // songs page: VIEW \u2191 pages through the song slots (the arrows are gone on LP MINI)
+  if (projPage) { // projects page: VIEW \u2191 pages through the project slots (the arrows are gone on LP MINI)
     projBank = (projBank + 1) % projPages(); render();
     const n = projPerPage();
-    return say(`Songs ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)}`);
+    return say(`Projects ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)}`);
   }
   miniView[which] = !miniView[which];
   releaseAll(); applyLayout(); render();
   say(`View \u00b7 ${miniView.up ? 'top 7 rows' : 'bottom 7 rows'}`);
 }
-// LP MINI: no left column. The top row is PLAY, REC, DUP, CLEAR, UNDO (hold = REDO), SAVE, CLICK, TAP (v3.00: SETTINGS + SONGS top of the right column); before: the two
+// LP MINI: no left column. The top row is PLAY, REC, DUP, CLEAR, UNDO (hold = REDO), SAVE, CLICK, TAP (v3.00: SETTINGS + PROJECTS top of the right column); before: the two
 // right-hand buttons; the arrows and REDO are gone. Pads: all 8 columns, the bottom 7 of the 8 rows; tracks 1\u20138 on the bottom row.
 const MINI_TOP = { '-1,1': 1, '-1,2': 2, '-1,3': 3, '-1,4': 4, '4,0': 5, '-1,8': 6, '6,0': 7, '7,0': 8 }; // UNDO in spot 5, SETTINGS in 6 // "column,row" \u2192 top-row spot
 function placeOf(r, c) {
@@ -4307,7 +4339,7 @@ function applyLayout() {
     [a.style.gridColumn, b.style.gridColumn] = [b.style.gridColumn, a.style.gridColumn];
     [a._hw, b._hw] = [b._hw, a._hw];
   });
-  if (prefs.layout === 'mini') { // LP MINI: PLAY and REC first in the top row; SETTINGS and SONGS in the right column; SAVE where SETTINGS was
+  if (prefs.layout === 'mini') { // LP MINI: PLAY and REC first in the top row; SETTINGS and PROJECTS in the right column; SAVE where SETTINGS was
     const at = el => el && { r: el.style.gridRow, c: el.style.gridColumn, hw: el._hw };
     const put = (el, p) => { if (el && p) { el.style.gridRow = p.r; el.style.gridColumn = p.c; el._hw = p.hw; } };
     const P = at(fnKeys.PLAY), R = at(fnKeys.REC), SO = at(fnKeys.LOAD), SA = at(fnKeys.SAVE), SE = at(fnKeys.SET2);
@@ -4564,18 +4596,18 @@ const TOKENS = [
   // flashing states (a heading above the first)
   ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'], ['detected', 'Detected notes (keytones)'],
   // the LP MINI top row, one colour per action (off state; each follows Side buttons until set)
-  ['actSongs', 'SONGS'], ['actSave', 'SAVE'], ['actDup', 'DUP'], ['actClear', 'CLEAR'], ['actUndo', 'UNDO'], ['actSettings', 'SETTINGS'], ['actClick', 'CLICK'], ['actTap', 'TAP TEMPO'],
+  ['actProjects', 'PROJECTS'], ['actSave', 'SAVE'], ['actDup', 'DUP'], ['actClear', 'CLEAR'], ['actUndo', 'UNDO'], ['actSettings', 'SETTINGS'], ['actClick', 'CLICK'], ['actTap', 'TAP TEMPO'],
 ];
-const ACT_TOKENS = { actSongs: () => fnKeys.LOAD, actSave: () => fnKeys.SAVE, actDup: () => fnKeys.DUP, actClear: () => fnKeys.CLEAR,
+const ACT_TOKENS = { actProjects: () => fnKeys.LOAD, actSave: () => fnKeys.SAVE, actDup: () => fnKeys.DUP, actClear: () => fnKeys.CLEAR,
   actUndo: () => fnKeys.UNDO, actSettings: () => fnKeys.SET2, actClick: () => fnKeys.CLICK, actTap: () => fnKeys.TAP };
-const TOKEN_SECTIONS = { step: ['Sequencer', 'The step editor. Until set, each follows a colour above (selected step: Active, playhead: Playhead, past the end: Non-interactive space).'], actSongs: ['LP Mini top row', 'Each action button\u2019s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'], copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
+const TOKEN_SECTIONS = { step: ['Sequencer', 'The step editor. Until set, each follows a colour above (selected step: Active, playhead: Playhead, past the end: Non-interactive space).'], actProjects: ['LP Mini top row', 'Each action button\u2019s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'], copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
 const TOKEN_DIVIDER = 'column'; // a line after this one
 const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
 // colours that follow another until set (also: themes saved before they existed)
 const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
   mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', allKey: 'dim', recDim: 'idleB', stepSel: 'active', seqHead: 'playhead', stepOut: 'space',
-  actSongs: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
+  actProjects: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
 const TOKEN_DEFAULT = { copied: ['#ffe14a', 13], detected: ['#e8221b', 5] }; // own colour until set: DUP yellow
 const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || TOKEN_DEFAULT[k] || ['#000000', 0];
 const OVERLAY_TOKENS = new Set(['played', 'playhead', 'column']); // laid over other colours: they keep their opacity
@@ -4664,6 +4696,7 @@ function inkFor(col) {
 if (prefs.customTheme && prefs.customTheme.tokens && !prefs.colFix && /^#8d8d8d$/i.test((prefs.customTheme.tokens.column || [])[0] || '')) {
   prefs.customTheme.tokens.column = ['#535353', 1]; prefs.colFix = 1; try { savePrefs(); } catch (e) {}
 }
+[prefs.customTheme?.tokens, prefs.customTheme?.base].forEach(t => { if (t && t.actSongs) { t.actProjects ||= t.actSongs; delete t.actSongs; } }); // v3.01: SONGS is PROJECTS
 if (prefs.customTheme && prefs.customTheme.tokens && !prefs.dupFix) { // v2.57: DUP blinks yellow (it was the green success colour)
   [prefs.customTheme.tokens, prefs.customTheme.base].forEach(t => { if (t && Array.isArray(t.copied) && /^#2fbf4f/i.test(t.copied[0] || '')) t.copied = ['#ffe14a', 13]; });
   prefs.dupFix = 1; try { savePrefs(); } catch (e) {}
