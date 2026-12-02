@@ -708,3 +708,61 @@ function lpPaintEl(el) {
 setTimeout(() => { if (prefs.splitViews) syncSplit(); }, 0);
 addEventListener('pagehide', () => { if (lpOut) try { lpByHw.forEach((el, id) => lpOut.send([lpIsPad(id) ? 0x90 : 0xb0, id, 0])); } catch (e) {} });
 
+/* ---------- the screen's side of the engine's UI hooks (see UI in 04-audio.js) ---------- */
+// Short flash on the track button whenever one of its notes sounds
+function flashTrack(ti, t) {
+  if (!prefs.flash) return;
+  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
+  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
+  setTimeout(() => {
+    // the track button and, on CLIPS, the pad of the clip that is playing pulse together
+    [trackButtons[ti], clipPadFor(ti)].forEach(b => {
+      if (!b) return;
+      b.classList.add('hit');
+      clearTimeout(b._hitT);
+      b._hitT = setTimeout(() => b.classList.remove('hit'), 80);
+    });
+  }, Math.max(0, (t - AC.currentTime) * 1000));
+}
+// the pad showing track ti's active clip on the CLIPS page (or its step-edit preview rows), if it is on screen
+function clipPadFor(ti) {
+  if (activeMode !== 2 || onOverlay()) return null;
+  const tr = S.tracks[ti], slot = tr.active;
+  if (slot < 0 || tr.stopped || !tr.clips[slot]) return null;
+  let r = slot;
+  if (isMini() && !page2 && !miniView.up) r = slot + 1;                 // LP MINI shifts the slots down a row
+  if (page2 && r >= 2) return null; // step edit shows only the preview rows
+  if (r > 3 || (isMini() && r < 1)) return null;
+  return pads[r] && pads[r][ti];
+}
+// KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
+function flashNote(ti, note, t) {
+  if (tokOff('played')) return; // theme: played-note colour switched off
+  if (lpView && inLpView) return; // SPLIT VIEWS: note flashes follow the screen's page only
+  const own = ti === curTrack;
+  if (own ? !prefs.keyFlash : !prefs.otherNotes) return;
+  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
+  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
+  setTimeout(() => {
+    // KEYS page and the step editor's keyboard show the notes as they sound
+    if (!(activeMode === 3 || activeMode === 2) || onOverlay()) return;
+    const cls = ti === curTrack ? 'nhit' : 'ohit';
+    padsForNote(note).forEach(p => {
+      p.classList.add(cls);
+      clearTimeout(p['_' + cls]);
+      p['_' + cls] = setTimeout(() => p.classList.remove(cls), 90);
+    });
+  }, Math.max(0, (t - AC.currentTime) * 1000));
+}
+Object.assign(UI, {
+  played(ti, note, t) { flashTrack(ti, t); flashNote(ti, note, t); },
+  transport(isPlaying) { if (!isPlaying) freeBlink(); syncFnKeys(); render(); },
+  stepShown() { if (activeMode === 2) renderPads(); },
+  autoChanged(ti, kind) {
+    if (kind === 'loop') { if (ti === curTrack && activeMode === 2 && page2) setTimeout(renderPads, 0); }
+    else if (kind === 'sound') { if (ti === curTrack && activeMode === 1 && !onOverlay()) setTimeout(() => { renderPads(); renderScreen(); }, 0); }
+    else if (kind === 'vol') { if (activeMode === 4 && !settings && !appSettings) renderPads(); }
+    else if (activeMode === 0 && !settings && !appSettings) renderPads();
+  },
+  message(text) { say(text); },
+});

@@ -1,3 +1,7 @@
+// a selected / edited pad blinks: something that is on (active colour) pulses up to the pressed colour (75 % \u2194 100 %),
+// something off blinks between its colour and the active colour
+const ON_TONES = new Set(['sel', 'stepon', 'light', 'playhead', 'hot']);
+const blinkTone = state => selBlink ? (ON_TONES.has(state) ? 'hilite' : 'sel') : state;
 /* ---------- PAGES: the five sections, each with how its pads look (desc) and what a press does (down) ----------
    desc(r, c, tr) returns { label, tone, … } for pad r, c; down(r, c, tr, info, id, d) handles a press (info: the
    held pad, for padUp: v = voice, rec = recording, hold / onTap). tr = the selected track. Pages laid over these

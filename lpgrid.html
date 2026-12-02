@@ -485,7 +485,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.10';
+const APP_VERSION = 'v3.11';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -1243,6 +1243,16 @@ function undo() { if (!hist.length) return say('Nothing to undo'); fut.push(snap
 function redo() { if (!fut.length) return say('Nothing to redo'); hist.push(snap()); restore(fut.pop()); say('Redo'); }
 
 /* ============================== AUDIO ============================== */
+// The engine (audio, sequencer, recording) never draws: it tells the screen what happened through UI.
+// The screen code (08-render.js) fills these in; until then they do nothing.
+const UI = {
+  played(ti, note, t) {},       // a note of track ti starts sounding at audio time t
+  transport(isPlaying) {},      // PLAY / STOP
+  stepShown() {},               // the playhead moved to a new step on screen
+  autoChanged(ti, kind) {},     // automation changed a track: 'loop' slider, 'sound', 'vol' or 'fx'
+  message(text) {},             // a short status message
+};
+const recTrack = () => curTrack; // the track REC records into: the selected one
 let AC = null, master, masterOut, clickOut, NOISE; // masterOut = what you hear (resampling taps it) · the click skips it
 const bus = [];
 function audio() {
@@ -1271,51 +1281,6 @@ function audio() {
   return AC;
 }
 
-// Short flash on the track button whenever one of its notes sounds
-function flashTrack(ti, t) {
-  if (!prefs.flash) return;
-  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
-  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
-  setTimeout(() => {
-    // the track button and, on CLIPS, the pad of the clip that is playing pulse together
-    [trackButtons[ti], clipPadFor(ti)].forEach(b => {
-      if (!b) return;
-      b.classList.add('hit');
-      clearTimeout(b._hitT);
-      b._hitT = setTimeout(() => b.classList.remove('hit'), 80);
-    });
-  }, Math.max(0, (t - AC.currentTime) * 1000));
-}
-// the pad showing track ti's active clip on the CLIPS page (or its step-edit preview rows), if it is on screen
-function clipPadFor(ti) {
-  if (activeMode !== 2 || onOverlay()) return null;
-  const tr = S.tracks[ti], slot = tr.active;
-  if (slot < 0 || tr.stopped || !tr.clips[slot]) return null;
-  let r = slot;
-  if (isMini() && !page2 && !miniView.up) r = slot + 1;                 // LP MINI shifts the slots down a row
-  if (page2 && r >= 2) return null; // step edit shows only the preview rows
-  if (r > 3 || (isMini() && r < 1)) return null;
-  return pads[r] && pads[r][ti];
-}
-// KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
-function flashNote(ti, note, t) {
-  if (tokOff('played')) return; // theme: played-note colour switched off
-  if (lpView && inLpView) return; // SPLIT VIEWS: note flashes follow the screen's page only
-  const own = ti === curTrack;
-  if (own ? !prefs.keyFlash : !prefs.otherNotes) return;
-  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
-  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
-  setTimeout(() => {
-    // KEYS page and the step editor's keyboard show the notes as they sound
-    if (!(activeMode === 3 || activeMode === 2) || onOverlay()) return;
-    const cls = ti === curTrack ? 'nhit' : 'ohit';
-    padsForNote(note).forEach(p => {
-      p.classList.add(cls);
-      clearTimeout(p['_' + cls]);
-      p['_' + cls] = setTimeout(() => p.classList.remove(cls), 90);
-    });
-  }, Math.max(0, (t - AC.currentTime) * 1000));
-}
 // MIDI out: a track with an output sends its notes on channel = track number (1\u20138)
 const midiTime = t => performance.now() + Math.max(0, (t - AC.currentTime) * 1000); // audio time \u2192 MIDI timestamp
 const outPort = name => { const o = midiOutputs.find(m => m.name === name); return o && o.port; };
@@ -1333,10 +1298,6 @@ function sendAll(bytes, t) { // clock / start / stop to every output used by a t
   names.forEach(nm => { const port = outPort(nm); if (port) try { port.send(bytes, t === undefined ? undefined : midiTime(t)); } catch (e) {} });
 }
 const SILENT = { stop() {} };
-// a selected / edited pad blinks: something that is on (active colour) pulses up to the pressed colour (75 % \u2194 100 %),
-// something off blinks between its colour and the active colour
-const ON_TONES = new Set(['sel', 'stepon', 'light', 'playhead', 'hot']);
-const blinkTone = state => selBlink ? (ON_TONES.has(state) ? 'hilite' : 'sel') : state;
 let pressVel = 1; // velocity of the press being handled (hardware pads / MIDI keys); screen taps are full
 const velGain = v => !(v < 1) ? 1 : .15 + .85 * Math.max(0, v); // (no / bad velocity = full)
 /* ---------- ARP + LATCH (per track, MIDI page 2) ----------
@@ -1357,7 +1318,7 @@ function rptNextT(tr, t) {
 function rptFire(ti, n, t) {
   const tr = S.tracks[ti], a = arpOf(tr);
   voice(ti, n, t, a.vel || 1).stop(t + RPT_DIVS[tr.rpt] * stepDur() * .85);
-  if (S.rec && playing && lastPlayed && ti === curTrack) { // REC: every repeat is recorded
+  if (S.rec && playing && lastPlayed && ti === recTrack()) { // REC: every repeat is recorded
     ensureClip(tr);
     const cl = tr.clips[tr.active], q = Math.round(lastPlayed.s + (t - lastPlayed.t) / stepDur()); growFit(cl, q);
     const s16 = wrap(q, clipLen(cl));
@@ -1416,7 +1377,7 @@ function arpFire(ti, t, div, st) {
   if (!a.held.length) return;
   const notes = [...a.held].sort((x, y) => x - y), n = notes[a.idx++ % notes.length];
   voice(ti, n, t).stop(t + div * stepDur() * .85);
-  if (st !== undefined && S.rec && playing && ti === curTrack) { // REC: the arpeggio is what gets recorded
+  if (st !== undefined && S.rec && playing && ti === recTrack()) { // REC: the arpeggio is what gets recorded
     ensureClip(tr);
     const cl = tr.clips[tr.active]; growFit(cl, st);
     const s16 = wrap(st, clipLen(cl));
@@ -1468,8 +1429,7 @@ function voiceSynth(ti, note, t, vel = 1) {
       return { stop(t2) { if (src && lt._loopSrc === src) { try { src.stop(Math.max(t2, t)); } catch (e) {} lt._loopSrc = null; } } };
     }
     startLoop(lt, ti, t); return SILENT; } // any note launches the loop from its start
-  flashTrack(ti, t);
-  flashNote(ti, note, t);
+  UI.played(ti, note, t); // (the screen flashes the track and the note)
   const tr = S.tracks[ti], snd = soundFor(tr, note), P = PRESETS[snd.preset], L = snd.L, c = AC;
   const a = MAP.a(L[0]), d = MAP.d(L[1]), r = MAP.r(L[3]), decI = sndVal(L, 8), gainK = MAP.gain(sndVal(L, 9));
   const cut = MAP.cut(L[4]), q = MAP.res(L[5]), pu = MAP.punch(L[6]), vol = MAP.vol(L[7]) * .55 * velGain(vel);
@@ -1750,7 +1710,7 @@ function startPlay() {
   if (prefs.clockOut) sendAll([0xfa], nextT);
   timer = tickStart();
   schedule();
-  syncFnKeys(); render();
+  UI.transport(true);
 }
 function stopPlay() {
   if (prefs.clockOut && playing) sendAll([0xfc]);
@@ -1764,7 +1724,7 @@ function stopPlay() {
     if (t.latch) { a.held = []; a.down = 0; a.sus.forEach(v => v.stop(AC.currentTime)); a.sus = []; }
   });
   arpTimer();
-  freeBlink(); syncFnKeys(); render();
+  UI.transport(false);
 }
 function schedule() {
   while (nextT < AC.currentTime + .12) {
@@ -1845,7 +1805,7 @@ function frame() {
       lastPlayed = e; curStep = e.s; changed = true;
       if (e.s % 4 === 0) beat();
     }
-    if (changed && activeMode === 2) renderPads();
+    if (changed) UI.stepShown();
   }
   requestAnimationFrame(frame);
 }
@@ -1856,7 +1816,7 @@ const CLIP_SLOTS = 4; // CLIPS page: rows 1–4 clip slots, 5 STOP, 6 scenes, 7�
    While recording, effect on/off and effect slider changes on the recording track are stored in its clip
    as { s: step, k: 'on' | 'p', fx, i: slider, v: value } and replayed at that step on every loop. */
 function recordAuto(ti, ev) {
-  if (!(S.rec && playing && lastPlayed) || ti !== curTrack) return;
+  if (!(S.rec && playing && lastPlayed) || ti !== recTrack()) return;
   const tr = S.tracks[ti];
   ensureClip(tr);
   // the exact moment, not just the 16th: a swipe across a fader is kept as a movement (f = position inside the step)
@@ -1878,7 +1838,7 @@ function applyAuto(ti, a) {
     lpOf(tr)[a.i] = a.lv === 3 ? a.v : lpV2to3(a.i, a.v); // automation recorded with the 7-choice sliders is converted
     const L = loopSlots[tr.loop];
     if (a.i === 'pitch' && L && L.buf && lpVal(tr, 'pitch')) shiftedBuf(L, lpVal(tr, 'pitch'));
-    if (ti === curTrack && activeMode === 2 && page2) setTimeout(renderPads, 0);
+    UI.autoChanged(ti, 'loop');
     return;
   }
   if (SOUND_AUTO.has(a.k)) {
@@ -1890,9 +1850,7 @@ function applyAuto(ti, a) {
       const snd = a.pc >= 0 ? (tr.kit[a.pc] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
       snd.L[a.i] = a.v;
     }
-    if (ti === curTrack && activeMode === 1 && !onOverlay()) {
-      setTimeout(() => { renderPads(); renderScreen(); }, 0);
-    }
+    UI.autoChanged(ti, 'sound');
     return;
   }
   if (a.k === 'on') {
@@ -1902,14 +1860,14 @@ function applyAuto(ti, a) {
   } else if (a.k === 'vol') {
     tr.vol = a.v;
     applyMix();
-    if (activeMode === 4 && !settings && !appSettings) renderPads();
+    UI.autoChanged(ti, 'vol');
     return;
   } else {
     tr.fxP[a.fx][a.i] = a.v;
     const item = bus[ti].chain.find(x => x.type === a.fx);
     if (item) item.fx.set(tr.fxP[a.fx]);
   }
-  if (activeMode === 0 && !settings && !appSettings) renderPads();
+  UI.autoChanged(ti, 'fx');
 }
 function scheduleAuto(ti, a, t) {
   setTimeout(() => applyAuto(ti, a), Math.max(0, (t - AC.currentTime) * 1000));
@@ -1982,7 +1940,7 @@ function recordOn(ti, n) {
     cl.notes = cl.notes.filter(x => !(x.s === 0 && x.n === n));
     const note = { s: 0, n, len: 1, q: 0 }; // step 1 was already scheduled when playback started: no double note
     cl.notes.push(note);
-    say('Recording');
+    UI.message('Recording');
     return { note, t0: AC.currentTime };
   }
   if (!(S.rec && playing && lastPlayed)) return null;
@@ -2457,6 +2415,10 @@ for (let r = 0; r < 10; r++) {
   }
 }
 
+// a selected / edited pad blinks: something that is on (active colour) pulses up to the pressed colour (75 % \u2194 100 %),
+// something off blinks between its colour and the active colour
+const ON_TONES = new Set(['sel', 'stepon', 'light', 'playhead', 'hot']);
+const blinkTone = state => selBlink ? (ON_TONES.has(state) ? 'hilite' : 'sel') : state;
 /* ---------- PAGES: the five sections, each with how its pads look (desc) and what a press does (down) ----------
    desc(r, c, tr) returns { label, tone, … } for pad r, c; down(r, c, tr, info, id, d) handles a press (info: the
    held pad, for padUp: v = voice, rec = recording, hold / onTap). tr = the selected track. Pages laid over these
@@ -4940,6 +4902,64 @@ function lpPaintEl(el) {
 setTimeout(() => { if (prefs.splitViews) syncSplit(); }, 0);
 addEventListener('pagehide', () => { if (lpOut) try { lpByHw.forEach((el, id) => lpOut.send([lpIsPad(id) ? 0x90 : 0xb0, id, 0])); } catch (e) {} });
 
+/* ---------- the screen's side of the engine's UI hooks (see UI in 04-audio.js) ---------- */
+// Short flash on the track button whenever one of its notes sounds
+function flashTrack(ti, t) {
+  if (!prefs.flash) return;
+  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
+  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
+  setTimeout(() => {
+    // the track button and, on CLIPS, the pad of the clip that is playing pulse together
+    [trackButtons[ti], clipPadFor(ti)].forEach(b => {
+      if (!b) return;
+      b.classList.add('hit');
+      clearTimeout(b._hitT);
+      b._hitT = setTimeout(() => b.classList.remove('hit'), 80);
+    });
+  }, Math.max(0, (t - AC.currentTime) * 1000));
+}
+// the pad showing track ti's active clip on the CLIPS page (or its step-edit preview rows), if it is on screen
+function clipPadFor(ti) {
+  if (activeMode !== 2 || onOverlay()) return null;
+  const tr = S.tracks[ti], slot = tr.active;
+  if (slot < 0 || tr.stopped || !tr.clips[slot]) return null;
+  let r = slot;
+  if (isMini() && !page2 && !miniView.up) r = slot + 1;                 // LP MINI shifts the slots down a row
+  if (page2 && r >= 2) return null; // step edit shows only the preview rows
+  if (r > 3 || (isMini() && r < 1)) return null;
+  return pads[r] && pads[r][ti];
+}
+// KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
+function flashNote(ti, note, t) {
+  if (tokOff('played')) return; // theme: played-note colour switched off
+  if (lpView && inLpView) return; // SPLIT VIEWS: note flashes follow the screen's page only
+  const own = ti === curTrack;
+  if (own ? !prefs.keyFlash : !prefs.otherNotes) return;
+  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
+  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
+  setTimeout(() => {
+    // KEYS page and the step editor's keyboard show the notes as they sound
+    if (!(activeMode === 3 || activeMode === 2) || onOverlay()) return;
+    const cls = ti === curTrack ? 'nhit' : 'ohit';
+    padsForNote(note).forEach(p => {
+      p.classList.add(cls);
+      clearTimeout(p['_' + cls]);
+      p['_' + cls] = setTimeout(() => p.classList.remove(cls), 90);
+    });
+  }, Math.max(0, (t - AC.currentTime) * 1000));
+}
+Object.assign(UI, {
+  played(ti, note, t) { flashTrack(ti, t); flashNote(ti, note, t); },
+  transport(isPlaying) { if (!isPlaying) freeBlink(); syncFnKeys(); render(); },
+  stepShown() { if (activeMode === 2) renderPads(); },
+  autoChanged(ti, kind) {
+    if (kind === 'loop') { if (ti === curTrack && activeMode === 2 && page2) setTimeout(renderPads, 0); }
+    else if (kind === 'sound') { if (ti === curTrack && activeMode === 1 && !onOverlay()) setTimeout(() => { renderPads(); renderScreen(); }, 0); }
+    else if (kind === 'vol') { if (activeMode === 4 && !settings && !appSettings) renderPads(); }
+    else if (activeMode === 0 && !settings && !appSettings) renderPads();
+  },
+  message(text) { say(text); },
+});
 /* ---------- Audio & MIDI settings (I/O button in the top bar): a normal dialog, not on the grid ---------- */
 const ioDlg = document.getElementById('ioDlg'), $io = id => document.getElementById(id);
 function ioSelect(sel, opts, value) { // opts: [[value, label]]

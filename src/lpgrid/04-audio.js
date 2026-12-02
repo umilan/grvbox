@@ -1,4 +1,14 @@
 /* ============================== AUDIO ============================== */
+// The engine (audio, sequencer, recording) never draws: it tells the screen what happened through UI.
+// The screen code (08-render.js) fills these in; until then they do nothing.
+const UI = {
+  played(ti, note, t) {},       // a note of track ti starts sounding at audio time t
+  transport(isPlaying) {},      // PLAY / STOP
+  stepShown() {},               // the playhead moved to a new step on screen
+  autoChanged(ti, kind) {},     // automation changed a track: 'loop' slider, 'sound', 'vol' or 'fx'
+  message(text) {},             // a short status message
+};
+const recTrack = () => curTrack; // the track REC records into: the selected one
 let AC = null, master, masterOut, clickOut, NOISE; // masterOut = what you hear (resampling taps it) · the click skips it
 const bus = [];
 function audio() {
@@ -27,51 +37,6 @@ function audio() {
   return AC;
 }
 
-// Short flash on the track button whenever one of its notes sounds
-function flashTrack(ti, t) {
-  if (!prefs.flash) return;
-  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
-  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
-  setTimeout(() => {
-    // the track button and, on CLIPS, the pad of the clip that is playing pulse together
-    [trackButtons[ti], clipPadFor(ti)].forEach(b => {
-      if (!b) return;
-      b.classList.add('hit');
-      clearTimeout(b._hitT);
-      b._hitT = setTimeout(() => b.classList.remove('hit'), 80);
-    });
-  }, Math.max(0, (t - AC.currentTime) * 1000));
-}
-// the pad showing track ti's active clip on the CLIPS page (or its step-edit preview rows), if it is on screen
-function clipPadFor(ti) {
-  if (activeMode !== 2 || onOverlay()) return null;
-  const tr = S.tracks[ti], slot = tr.active;
-  if (slot < 0 || tr.stopped || !tr.clips[slot]) return null;
-  let r = slot;
-  if (isMini() && !page2 && !miniView.up) r = slot + 1;                 // LP MINI shifts the slots down a row
-  if (page2 && r >= 2) return null; // step edit shows only the preview rows
-  if (r > 3 || (isMini() && r < 1)) return null;
-  return pads[r] && pads[r][ti];
-}
-// KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
-function flashNote(ti, note, t) {
-  if (tokOff('played')) return; // theme: played-note colour switched off
-  if (lpView && inLpView) return; // SPLIT VIEWS: note flashes follow the screen's page only
-  const own = ti === curTrack;
-  if (own ? !prefs.keyFlash : !prefs.otherNotes) return;
-  const anySolo = S.tracks.some(x => x.solo), tr = S.tracks[ti];
-  if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
-  setTimeout(() => {
-    // KEYS page and the step editor's keyboard show the notes as they sound
-    if (!(activeMode === 3 || activeMode === 2) || onOverlay()) return;
-    const cls = ti === curTrack ? 'nhit' : 'ohit';
-    padsForNote(note).forEach(p => {
-      p.classList.add(cls);
-      clearTimeout(p['_' + cls]);
-      p['_' + cls] = setTimeout(() => p.classList.remove(cls), 90);
-    });
-  }, Math.max(0, (t - AC.currentTime) * 1000));
-}
 // MIDI out: a track with an output sends its notes on channel = track number (1\u20138)
 const midiTime = t => performance.now() + Math.max(0, (t - AC.currentTime) * 1000); // audio time \u2192 MIDI timestamp
 const outPort = name => { const o = midiOutputs.find(m => m.name === name); return o && o.port; };
@@ -89,10 +54,6 @@ function sendAll(bytes, t) { // clock / start / stop to every output used by a t
   names.forEach(nm => { const port = outPort(nm); if (port) try { port.send(bytes, t === undefined ? undefined : midiTime(t)); } catch (e) {} });
 }
 const SILENT = { stop() {} };
-// a selected / edited pad blinks: something that is on (active colour) pulses up to the pressed colour (75 % \u2194 100 %),
-// something off blinks between its colour and the active colour
-const ON_TONES = new Set(['sel', 'stepon', 'light', 'playhead', 'hot']);
-const blinkTone = state => selBlink ? (ON_TONES.has(state) ? 'hilite' : 'sel') : state;
 let pressVel = 1; // velocity of the press being handled (hardware pads / MIDI keys); screen taps are full
 const velGain = v => !(v < 1) ? 1 : .15 + .85 * Math.max(0, v); // (no / bad velocity = full)
 /* ---------- ARP + LATCH (per track, MIDI page 2) ----------
@@ -113,7 +74,7 @@ function rptNextT(tr, t) {
 function rptFire(ti, n, t) {
   const tr = S.tracks[ti], a = arpOf(tr);
   voice(ti, n, t, a.vel || 1).stop(t + RPT_DIVS[tr.rpt] * stepDur() * .85);
-  if (S.rec && playing && lastPlayed && ti === curTrack) { // REC: every repeat is recorded
+  if (S.rec && playing && lastPlayed && ti === recTrack()) { // REC: every repeat is recorded
     ensureClip(tr);
     const cl = tr.clips[tr.active], q = Math.round(lastPlayed.s + (t - lastPlayed.t) / stepDur()); growFit(cl, q);
     const s16 = wrap(q, clipLen(cl));
@@ -172,7 +133,7 @@ function arpFire(ti, t, div, st) {
   if (!a.held.length) return;
   const notes = [...a.held].sort((x, y) => x - y), n = notes[a.idx++ % notes.length];
   voice(ti, n, t).stop(t + div * stepDur() * .85);
-  if (st !== undefined && S.rec && playing && ti === curTrack) { // REC: the arpeggio is what gets recorded
+  if (st !== undefined && S.rec && playing && ti === recTrack()) { // REC: the arpeggio is what gets recorded
     ensureClip(tr);
     const cl = tr.clips[tr.active]; growFit(cl, st);
     const s16 = wrap(st, clipLen(cl));
@@ -224,8 +185,7 @@ function voiceSynth(ti, note, t, vel = 1) {
       return { stop(t2) { if (src && lt._loopSrc === src) { try { src.stop(Math.max(t2, t)); } catch (e) {} lt._loopSrc = null; } } };
     }
     startLoop(lt, ti, t); return SILENT; } // any note launches the loop from its start
-  flashTrack(ti, t);
-  flashNote(ti, note, t);
+  UI.played(ti, note, t); // (the screen flashes the track and the note)
   const tr = S.tracks[ti], snd = soundFor(tr, note), P = PRESETS[snd.preset], L = snd.L, c = AC;
   const a = MAP.a(L[0]), d = MAP.d(L[1]), r = MAP.r(L[3]), decI = sndVal(L, 8), gainK = MAP.gain(sndVal(L, 9));
   const cut = MAP.cut(L[4]), q = MAP.res(L[5]), pu = MAP.punch(L[6]), vol = MAP.vol(L[7]) * .55 * velGain(vel);

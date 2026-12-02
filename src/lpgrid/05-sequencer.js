@@ -23,7 +23,7 @@ function startPlay() {
   if (prefs.clockOut) sendAll([0xfa], nextT);
   timer = tickStart();
   schedule();
-  syncFnKeys(); render();
+  UI.transport(true);
 }
 function stopPlay() {
   if (prefs.clockOut && playing) sendAll([0xfc]);
@@ -37,7 +37,7 @@ function stopPlay() {
     if (t.latch) { a.held = []; a.down = 0; a.sus.forEach(v => v.stop(AC.currentTime)); a.sus = []; }
   });
   arpTimer();
-  freeBlink(); syncFnKeys(); render();
+  UI.transport(false);
 }
 function schedule() {
   while (nextT < AC.currentTime + .12) {
@@ -118,7 +118,7 @@ function frame() {
       lastPlayed = e; curStep = e.s; changed = true;
       if (e.s % 4 === 0) beat();
     }
-    if (changed && activeMode === 2) renderPads();
+    if (changed) UI.stepShown();
   }
   requestAnimationFrame(frame);
 }
@@ -129,7 +129,7 @@ const CLIP_SLOTS = 4; // CLIPS page: rows 1â€“4 clip slots, 5 STOP, 6 scenes, 7â
    While recording, effect on/off and effect slider changes on the recording track are stored in its clip
    as { s: step, k: 'on' | 'p', fx, i: slider, v: value } and replayed at that step on every loop. */
 function recordAuto(ti, ev) {
-  if (!(S.rec && playing && lastPlayed) || ti !== curTrack) return;
+  if (!(S.rec && playing && lastPlayed) || ti !== recTrack()) return;
   const tr = S.tracks[ti];
   ensureClip(tr);
   // the exact moment, not just the 16th: a swipe across a fader is kept as a movement (f = position inside the step)
@@ -151,7 +151,7 @@ function applyAuto(ti, a) {
     lpOf(tr)[a.i] = a.lv === 3 ? a.v : lpV2to3(a.i, a.v); // automation recorded with the 7-choice sliders is converted
     const L = loopSlots[tr.loop];
     if (a.i === 'pitch' && L && L.buf && lpVal(tr, 'pitch')) shiftedBuf(L, lpVal(tr, 'pitch'));
-    if (ti === curTrack && activeMode === 2 && page2) setTimeout(renderPads, 0);
+    UI.autoChanged(ti, 'loop');
     return;
   }
   if (SOUND_AUTO.has(a.k)) {
@@ -163,9 +163,7 @@ function applyAuto(ti, a) {
       const snd = a.pc >= 0 ? (tr.kit[a.pc] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
       snd.L[a.i] = a.v;
     }
-    if (ti === curTrack && activeMode === 1 && !onOverlay()) {
-      setTimeout(() => { renderPads(); renderScreen(); }, 0);
-    }
+    UI.autoChanged(ti, 'sound');
     return;
   }
   if (a.k === 'on') {
@@ -175,14 +173,14 @@ function applyAuto(ti, a) {
   } else if (a.k === 'vol') {
     tr.vol = a.v;
     applyMix();
-    if (activeMode === 4 && !settings && !appSettings) renderPads();
+    UI.autoChanged(ti, 'vol');
     return;
   } else {
     tr.fxP[a.fx][a.i] = a.v;
     const item = bus[ti].chain.find(x => x.type === a.fx);
     if (item) item.fx.set(tr.fxP[a.fx]);
   }
-  if (activeMode === 0 && !settings && !appSettings) renderPads();
+  UI.autoChanged(ti, 'fx');
 }
 function scheduleAuto(ti, a, t) {
   setTimeout(() => applyAuto(ti, a), Math.max(0, (t - AC.currentTime) * 1000));
@@ -255,7 +253,7 @@ function recordOn(ti, n) {
     cl.notes = cl.notes.filter(x => !(x.s === 0 && x.n === n));
     const note = { s: 0, n, len: 1, q: 0 }; // step 1 was already scheduled when playback started: no double note
     cl.notes.push(note);
-    say('Recording');
+    UI.message('Recording');
     return { note, t0: AC.currentTime };
   }
   if (!(S.rec && playing && lastPlayed)) return null;
