@@ -473,6 +473,11 @@
       <p class="note" id="ioAudioNote"></p>
       <button type="button" id="ioNames" class="link">Show device names</button>
     </section>
+    <section>
+      <h3>Diagnostics</h3>
+      <p class="note" id="ioDiagNote"></p>
+      <div class="btns"><button type="button" id="ioErrCopy">Copy error log</button> <button type="button" id="ioErrClear">Clear</button></div>
+    </section>
     </div>
   </form>
 </dialog>
@@ -488,7 +493,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.13';
+const APP_VERSION = 'v3.14';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -500,6 +505,20 @@ try {
   ['groovebox-labels', 'groovebox-labels-v2'].forEach(k => localStorage.removeItem(k)); // (older button names, reset long ago)
 } catch (e) { /* storage unavailable */ }
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
+// ERROR LOG: the last 40 errors (this page, and keytones around it), kept in this browser;
+// Settings > Diagnostics copies them with the version and device, for bug reports
+const ERR_KEY = 'lpgrid-errors';
+let errLog = []; try { errLog = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); } catch (e) {}
+function logError(msg, stack = '', from = 'lp grid') {
+  const m = String(msg || 'unknown error').slice(0, 300), last = errLog[errLog.length - 1];
+  if (last && last.m === m && Date.now() - last.t < 2000) { last.n = (last.n || 1) + 1; } // (the same error in a burst: counted once)
+  else errLog.push({ t: Date.now(), v: APP_VERSION, from, m, s: String(stack || '').split('\n').slice(0, 4).join(' | ').slice(0, 400) });
+  if (errLog.length > 40) errLog = errLog.slice(-40);
+  try { localStorage.setItem(ERR_KEY, JSON.stringify(errLog)); } catch (e) {}
+  if (typeof ioDiag === 'function') try { ioDiag(); } catch (e) {}
+}
+addEventListener('error', e => logError(e.message, e.error && e.error.stack));
+addEventListener('unhandledrejection', e => logError('unhandled promise: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
   const d = document.createElement('div'); d.id = 'bootErr';
@@ -1280,6 +1299,7 @@ function audio() {
       buildFx(i);
     });
     applyMix();
+    loadTickWorklet(); // the sequencer's clock on the audio thread
   }
   if (AC.state === 'suspended') AC.resume();
   return AC;
@@ -1695,7 +1715,25 @@ const visQ = [];
 // sequencer clock: ticks every 25 ms from a worker, so a busy screen or a background tab can't delay the
 // scheduling (falls back to a timer where workers aren't allowed)
 let tickWorker = null;
+// best: an AudioWorklet ticks from the audio thread itself (keeps time when the page is busy or in the background);
+// it loads with the audio, and takes over even mid-play. Until then (or where it's blocked): the worker, then a timer.
+let tickNode = null, tickNodeLoading = false;
+function loadTickWorklet() {
+  if (tickNode || tickNodeLoading || !AC || !AC.audioWorklet || typeof AudioWorkletNode === 'undefined') return;
+  tickNodeLoading = true;
+  const code = "class T extends AudioWorkletProcessor{constructor(){super();this.on=false;this.n=0;this.port.onmessage=e=>{this.on=!!e.data;this.n=0}}process(){if(this.on&&++this.n>=8){this.n=0;this.port.postMessage(0)}return true}}registerProcessor('lpgrid-tick',T)";
+  AC.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => {
+    const node = new AudioWorkletNode(AC, 'lpgrid-tick'), mute = AC.createGain(); mute.gain.value = 0;
+    node.connect(mute).connect(AC.destination); // (it has to be connected to run; it makes no sound)
+    node.port.onmessage = () => { if (playing && timer === 'worklet') schedule(); }; // every 8 \u00d7 128 samples (~21 ms)
+    tickNode = node;
+    if (playing && timer !== 'worklet') { tickStop(timer); node.port.postMessage(1); timer = 'worklet'; }
+  }).catch(() => { /* blocked here: the worker / timer keep the time */ }).finally(() => { tickNodeLoading = false; });
+}
+const clockKind = () => timer === 'worklet' || (!playing && tickNode) ? 'audio thread' : timer === 'worker' || (!playing && tickWorker) ? 'worker' : playing ? 'timer' : 'starts with PLAY';
 function tickStart() {
+  if (tickNode) { tickNode.port.postMessage(1); return 'worklet'; }
+  loadTickWorklet();
   try {
     if (!tickWorker) tickWorker = new Worker(URL.createObjectURL(new Blob(['let t=null;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),25)}'], { type: 'text/javascript' })));
     let ticked = false;
@@ -1706,7 +1744,7 @@ function tickStart() {
     tickWorker.postMessage(1); return 'worker';
   } catch (e) { tickWorker = null; return setInterval(schedule, 25); }
 }
-function tickStop(t) { if (t === 'worker') { if (tickWorker) tickWorker.postMessage(0); } else clearInterval(t); }
+function tickStop(t) { if (t === 'worklet') { if (tickNode) tickNode.port.postMessage(0); } else if (t === 'worker') { if (tickWorker) tickWorker.postMessage(0); } else clearInterval(t); }
 function startPlay() {
   audio();
   S.tracks.forEach(t => { if (t.loop >= 0) ensureLoopBuf(t.loop); }); // fetch loop audio as playback starts
@@ -5042,7 +5080,7 @@ function ioLat() {
 }
 $io('ioRecOff').addEventListener('input', e => { prefs.recOffset = +e.target.value; savePrefs(); ioLat(); });
 function ioRefresh() {
-  ioLat();
+  ioLat(); ioDiag();
   if (!ioDlg.open) return;
   const st = { idle: 'MIDI is off.', asking: 'Waiting for permission\u2026', ok: 'MIDI is on.', unavailable: 'MIDI isn\u2019t available here (try Chrome or Edge, or the GitHub Pages version).' }[midiStatus];
   $io('ioMidiState').textContent = st;
@@ -5147,6 +5185,7 @@ window.addEventListener('message', e => {
     if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
     else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
+    else if (d.kt === 'err') logError(d.msg, d.stack, 'keytones'); // keytones' own errors land in the same log
     else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
       audio();
       const ti = d.track >= 1 && d.track <= 8 ? d.track - 1 : curTrack, k = `${ti}:${d.n}`;
@@ -5453,6 +5492,26 @@ grid.querySelectorAll('.btn.fn, .btn.track, .btn.mode, .btn.nav').forEach(b => {
   if (customLabels[b.id] && b !== fnKeys.TAP) setLabel(b, customLabels[b.id]);
 });
 render();
+
+/* ---------- Settings > Diagnostics: the error log, the clock in use ---------- */
+function diagText() {
+  const lines = [`LP grid ${APP_VERSION} \u00b7 ${new Date().toISOString()}`, `browser: ${navigator.userAgent}`,
+    `layout: ${prefs.layout}${prefs.layoutAuto !== false ? ' (auto)' : ''} \u00b7 MIDI: ${midiStatus} \u00b7 clock: ${clockKind()} \u00b7 audio: ${AC ? `${AC.sampleRate} Hz, out ${Math.round(((AC.outputLatency || AC.baseLatency) || 0) * 1000)} ms` : 'not started'}`,
+    `keytones: ${typeof KT_HOSTED !== 'undefined' && KT_HOSTED ? 'host page' : 'embedded / off'} \u00b7 detection: ${prefs.ktAlgo}`, ''];
+  if (!errLog.length) lines.push('no errors logged');
+  errLog.forEach(e => lines.push(`${new Date(e.t).toISOString()} ${e.v} [${e.from}]${e.n > 1 ? ` \u00d7${e.n}` : ''} ${e.m}${e.s ? `\n    ${e.s}` : ''}`));
+  return lines.join('\n');
+}
+function ioDiag() {
+  const n = errLog.length, last = errLog[n - 1];
+  $io('ioDiagNote').textContent = `${n ? `${n} error${n > 1 ? 's' : ''} logged (last: ${new Date(last.t).toLocaleString()} \u00b7 ${last.m.slice(0, 80)})` : 'No errors logged.'} Sequencer clock: ${clockKind()}.`;
+  $io('ioErrClear').disabled = !n;
+}
+$io('ioErrCopy').addEventListener('click', async () => {
+  const b = $io('ioErrCopy'), ok = await copyText(diagText());
+  b.textContent = ok ? 'Copied \u2713' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy error log'; }, 1500);
+});
+$io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStorage.removeItem(ERR_KEY); } catch (e) {} ioDiag(); });
 </script>
 
 </body>

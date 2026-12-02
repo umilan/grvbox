@@ -27,7 +27,7 @@ function ioLat() {
 }
 $io('ioRecOff').addEventListener('input', e => { prefs.recOffset = +e.target.value; savePrefs(); ioLat(); });
 function ioRefresh() {
-  ioLat();
+  ioLat(); ioDiag();
   if (!ioDlg.open) return;
   const st = { idle: 'MIDI is off.', asking: 'Waiting for permission\u2026', ok: 'MIDI is on.', unavailable: 'MIDI isn\u2019t available here (try Chrome or Edge, or the GitHub Pages version).' }[midiStatus];
   $io('ioMidiState').textContent = st;
@@ -132,6 +132,7 @@ window.addEventListener('message', e => {
     if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
     else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
+    else if (d.kt === 'err') logError(d.msg, d.stack, 'keytones'); // keytones' own errors land in the same log
     else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
       audio();
       const ti = d.track >= 1 && d.track <= 8 ? d.track - 1 : curTrack, k = `${ti}:${d.n}`;
@@ -438,3 +439,23 @@ grid.querySelectorAll('.btn.fn, .btn.track, .btn.mode, .btn.nav').forEach(b => {
   if (customLabels[b.id] && b !== fnKeys.TAP) setLabel(b, customLabels[b.id]);
 });
 render();
+
+/* ---------- Settings > Diagnostics: the error log, the clock in use ---------- */
+function diagText() {
+  const lines = [`LP grid ${APP_VERSION} \u00b7 ${new Date().toISOString()}`, `browser: ${navigator.userAgent}`,
+    `layout: ${prefs.layout}${prefs.layoutAuto !== false ? ' (auto)' : ''} \u00b7 MIDI: ${midiStatus} \u00b7 clock: ${clockKind()} \u00b7 audio: ${AC ? `${AC.sampleRate} Hz, out ${Math.round(((AC.outputLatency || AC.baseLatency) || 0) * 1000)} ms` : 'not started'}`,
+    `keytones: ${typeof KT_HOSTED !== 'undefined' && KT_HOSTED ? 'host page' : 'embedded / off'} \u00b7 detection: ${prefs.ktAlgo}`, ''];
+  if (!errLog.length) lines.push('no errors logged');
+  errLog.forEach(e => lines.push(`${new Date(e.t).toISOString()} ${e.v} [${e.from}]${e.n > 1 ? ` \u00d7${e.n}` : ''} ${e.m}${e.s ? `\n    ${e.s}` : ''}`));
+  return lines.join('\n');
+}
+function ioDiag() {
+  const n = errLog.length, last = errLog[n - 1];
+  $io('ioDiagNote').textContent = `${n ? `${n} error${n > 1 ? 's' : ''} logged (last: ${new Date(last.t).toLocaleString()} \u00b7 ${last.m.slice(0, 80)})` : 'No errors logged.'} Sequencer clock: ${clockKind()}.`;
+  $io('ioErrClear').disabled = !n;
+}
+$io('ioErrCopy').addEventListener('click', async () => {
+  const b = $io('ioErrCopy'), ok = await copyText(diagText());
+  b.textContent = ok ? 'Copied \u2713' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy error log'; }, 1500);
+});
+$io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStorage.removeItem(ERR_KEY); } catch (e) {} ioDiag(); });

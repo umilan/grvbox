@@ -4,7 +4,25 @@ const visQ = [];
 // sequencer clock: ticks every 25 ms from a worker, so a busy screen or a background tab can't delay the
 // scheduling (falls back to a timer where workers aren't allowed)
 let tickWorker = null;
+// best: an AudioWorklet ticks from the audio thread itself (keeps time when the page is busy or in the background);
+// it loads with the audio, and takes over even mid-play. Until then (or where it's blocked): the worker, then a timer.
+let tickNode = null, tickNodeLoading = false;
+function loadTickWorklet() {
+  if (tickNode || tickNodeLoading || !AC || !AC.audioWorklet || typeof AudioWorkletNode === 'undefined') return;
+  tickNodeLoading = true;
+  const code = "class T extends AudioWorkletProcessor{constructor(){super();this.on=false;this.n=0;this.port.onmessage=e=>{this.on=!!e.data;this.n=0}}process(){if(this.on&&++this.n>=8){this.n=0;this.port.postMessage(0)}return true}}registerProcessor('lpgrid-tick',T)";
+  AC.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => {
+    const node = new AudioWorkletNode(AC, 'lpgrid-tick'), mute = AC.createGain(); mute.gain.value = 0;
+    node.connect(mute).connect(AC.destination); // (it has to be connected to run; it makes no sound)
+    node.port.onmessage = () => { if (playing && timer === 'worklet') schedule(); }; // every 8 \u00d7 128 samples (~21 ms)
+    tickNode = node;
+    if (playing && timer !== 'worklet') { tickStop(timer); node.port.postMessage(1); timer = 'worklet'; }
+  }).catch(() => { /* blocked here: the worker / timer keep the time */ }).finally(() => { tickNodeLoading = false; });
+}
+const clockKind = () => timer === 'worklet' || (!playing && tickNode) ? 'audio thread' : timer === 'worker' || (!playing && tickWorker) ? 'worker' : playing ? 'timer' : 'starts with PLAY';
 function tickStart() {
+  if (tickNode) { tickNode.port.postMessage(1); return 'worklet'; }
+  loadTickWorklet();
   try {
     if (!tickWorker) tickWorker = new Worker(URL.createObjectURL(new Blob(['let t=null;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),25)}'], { type: 'text/javascript' })));
     let ticked = false;
@@ -15,7 +33,7 @@ function tickStart() {
     tickWorker.postMessage(1); return 'worker';
   } catch (e) { tickWorker = null; return setInterval(schedule, 25); }
 }
-function tickStop(t) { if (t === 'worker') { if (tickWorker) tickWorker.postMessage(0); } else clearInterval(t); }
+function tickStop(t) { if (t === 'worklet') { if (tickNode) tickNode.port.postMessage(0); } else if (t === 'worker') { if (tickWorker) tickWorker.postMessage(0); } else clearInterval(t); }
 function startPlay() {
   audio();
   S.tracks.forEach(t => { if (t.loop >= 0) ensureLoopBuf(t.loop); }); // fetch loop audio as playback starts

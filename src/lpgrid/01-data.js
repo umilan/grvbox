@@ -1,5 +1,5 @@
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.13';
+const APP_VERSION = 'v3.14';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -11,6 +11,20 @@ try {
   ['groovebox-labels', 'groovebox-labels-v2'].forEach(k => localStorage.removeItem(k)); // (older button names, reset long ago)
 } catch (e) { /* storage unavailable */ }
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
+// ERROR LOG: the last 40 errors (this page, and keytones around it), kept in this browser;
+// Settings > Diagnostics copies them with the version and device, for bug reports
+const ERR_KEY = 'lpgrid-errors';
+let errLog = []; try { errLog = JSON.parse(localStorage.getItem(ERR_KEY) || '[]'); } catch (e) {}
+function logError(msg, stack = '', from = 'lp grid') {
+  const m = String(msg || 'unknown error').slice(0, 300), last = errLog[errLog.length - 1];
+  if (last && last.m === m && Date.now() - last.t < 2000) { last.n = (last.n || 1) + 1; } // (the same error in a burst: counted once)
+  else errLog.push({ t: Date.now(), v: APP_VERSION, from, m, s: String(stack || '').split('\n').slice(0, 4).join(' | ').slice(0, 400) });
+  if (errLog.length > 40) errLog = errLog.slice(-40);
+  try { localStorage.setItem(ERR_KEY, JSON.stringify(errLog)); } catch (e) {}
+  if (typeof ioDiag === 'function') try { ioDiag(); } catch (e) {}
+}
+addEventListener('error', e => logError(e.message, e.error && e.error.stack));
+addEventListener('unhandledrejection', e => logError('unhandled promise: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
   const d = document.createElement('div'); d.id = 'bootErr';

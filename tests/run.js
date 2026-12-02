@@ -54,7 +54,9 @@ const ok = (name, cond, info = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  
   });
   ok('recording grows to 32 steps for two played bars', rec.len === 32 && rec.n === 5, JSON.stringify(rec));
   ok('step editor zooms out a 64-step clip to 32 pads', await p.evaluate(() => { const L = stepLayout({ len: 64, notes: [] }); return L.z === 2 && L.pads === 32; }));
-  ok('sequencer clock ticks (worker or timer)', await p.evaluate(async () => { startPlay(); const s0 = step; await new Promise(r => setTimeout(r, 700)); const ran = step - s0; stopPlay(); return ran >= 4; }));
+  ok('sequencer clock ticks (audio thread, worker or timer)', await p.evaluate(async () => { startPlay(); const s0 = step; await new Promise(r => setTimeout(r, 700)); const ran = step - s0; stopPlay(); return ran >= 4; }));
+  ok('sequencer clock runs on the audio thread once loaded', await p.evaluate(async () => { audio(); await new Promise(r => setTimeout(r, 500)); startPlay(); const s0 = step; await new Promise(r => setTimeout(r, 700)); const kind = clockKind(), ran = step - s0; stopPlay(); return kind === 'audio thread' && ran >= 4; }));
+  ok('errors land in the log and in the copied report', await p.evaluate(async () => { errLog = []; setTimeout(() => { throw new Error('test-boom'); }, 0); await new Promise(r => setTimeout(r, 50)); document.getElementById('bootErr')?.remove(); const t = diagText(); errLog = []; return /test-boom/.test(t) && /LP grid v/.test(t) && /clock:/.test(t); }));
   ok('engine \u2192 screen hooks: a note flashes its track button', await p.evaluate(async () => { audio(); prefs.flash = true; const v = voice(1, 60, AC.currentTime); await new Promise(r => setTimeout(r, 30)); const hit = trackButtons[1].classList.contains('hit'); v.stop(AC.currentTime); return hit; }));
   ok('engine \u2192 screen hooks: volume automation redraws MIX', await p.evaluate(() => { activeMode = 4; page2 = false; closeOverlays(true); render(); const before = labelOf(pads[1][1]); applyAuto(1, { k: 'vol', v: 0 }); const lit = pads.slice(1, 6).filter(row => row[1].classList.contains('sel')).length; applyAuto(1, { k: 'vol', v: 3 }); return lit === 0 || lit === 1; }));
   ok('MIX again shows level meters', await p.evaluate(() => { closeOverlays(true); activeMode = 4; page2 = true; meterLvl.fill(0); meterLvl[2] = 8; render(); const lit = pads.map(row => row[2].className).filter(c => /meter(lo|mid|hi)/.test(c)).length; page2 = false; render(); return lit >= 7 && PAGE_NAMES[4][1] === 'Meters'; }));
@@ -84,12 +86,13 @@ const ok = (name, cond, info = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  
   await h.waitForTimeout(3000);
   ok('grid settings algorithm reaches keytones', await h.evaluate(() => pitchAlgo === 'yin'));
   ok('a 440 Hz tone lights A4 on the KEYS page', await lp.evaluate(() => ktNotes.has(69) && document.querySelectorAll('.btn.pad.ktdet').length > 0));
+  ok('keytones errors reach LP grid\u2019s log', await (async () => { await h.evaluate(() => setTimeout(() => { throw new Error('kt-boom'); }, 0)); await h.waitForTimeout(150); return lp.evaluate(() => errLog.some(e => e.from === 'keytones' && /kt-boom/.test(e.m))); })());
   ok('keytones keys play an LP grid track', await (async () => {
     await lp.evaluate(() => { window._v = 0; const o = voice; window.voice = (...a) => { window._v++; return o(...a); }; });
     await h.evaluate(() => { noteOn(0, 4); noteOff(0, 4); }); await h.waitForTimeout(200); return lp.evaluate(() => window._v > 0); })());
   await h.close();
 
-  ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  ok('no page errors', errs.filter(e => !/boom/.test(e)).length === 0, errs.filter(e => !/boom/.test(e)).slice(0, 3).join(' | '));
   await browser.close(); server.close();
   console.log(fails ? `\n${fails} FAILED` : '\nall passed');
   process.exit(fails);

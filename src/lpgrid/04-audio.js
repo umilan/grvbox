@@ -33,6 +33,7 @@ function audio() {
       buildFx(i);
     });
     applyMix();
+    loadTickWorklet(); // the sequencer's clock on the audio thread
   }
   if (AC.state === 'suspended') AC.resume();
   return AC;

@@ -33,13 +33,19 @@ bridge = """<script>
   fr.className = 'lpg-frame'; fr.src = 'lpgrid.html'; fr.title = 'LP grid'; fr.allow = 'midi; microphone; autoplay; clipboard-write';
   view.append(fr);
   const toLp = m => { try { fr.contentWindow.postMessage(m, '*'); } catch (_) {} };
+  // keytones' own errors go to LP grid's error log (Settings > Diagnostics); kept until LP grid is ready
+  const errQ = [];
+  const sendErr = (msg, stack) => { const m = { kt: 'err', msg: String(msg).slice(0, 300), stack: String(stack || '').slice(0, 400) }; if (lpReady) toLp(m); else errQ.push(m); };
+  let lpReady = false;
+  window.addEventListener('error', e => sendErr(e.message, e.error && e.error.stack));
+  window.addEventListener('unhandledrejection', e => sendErr('unhandled promise: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
   const panel = document.getElementById('settings-panel'), sbtn = document.getElementById('settings-btn');
   const openKt = on => { if (panel && sbtn && on !== panel.classList.contains('open')) sbtn.click(); };
   let lastNotes = '', algoSeen = null;
   window.addEventListener('message', e => {
     if (e.source !== fr.contentWindow) return;
     const d = e.data || {};
-    if (d.lp === 'ready') { lastNotes = ''; toLp({ kt: 'algoNow', id: pitchAlgo }); }
+    if (d.lp === 'ready') { lastNotes = ''; lpReady = true; errQ.splice(0).forEach(toLp); toLp({ kt: 'algoNow', id: pitchAlgo }); }
     else if (d.lp === 'algo') {             // picked in LP grid's grid settings
       setPitchAlgo(d.id); algoSeen = d.id;
       if (d.id !== 'off' && mode !== 'outside') setMode('outside');
