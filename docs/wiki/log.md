@@ -21,3 +21,6 @@ snapshots include prefs.midiMap); index.md lists the new page.
 
 ## [2026-12-02] ingest | Settings panel follows keytones' UI tint (v3.17)
 settings.md: LP grid's Settings panel colours come from keytones' UI hue / tint (was a fixed navy).
+
+## [2026-12-02] ingest | instant Settings tabs (v3.18)
+keytones.md: on the host page keytones' settings panel opens / closes without its width animation.

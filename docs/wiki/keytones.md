@@ -2,14 +2,15 @@
 title: Keytones
 summary: Note detection: the host page, messages between the two apps, algorithms.
 sources: [tools/build-host.py, tools/build-keytones.py, src/lpgrid/09-settings.js]
-updated: v3.15
+updated: v3.18
 ---
 
 # Keytones
 
 `index.html` is keytones (`umilan/keytones`, built by `tools/build-host.py`) with LP grid in its LP view.
 Keytones' MIDI is off there (LP grid owns the Launchpad); its synth is replaced by LP grid tracks
-(Settings > Audio > Sound = selected track or track 1–8).
+(Settings > Audio > Sound = selected track or track 1–8). Its settings panel opens and closes instantly there
+(no width animation, which resized LP grid on every frame), so the Settings tabs switch at once.
 
 ## Messages (postMessage)
 | from → to | message | meaning |

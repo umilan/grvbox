@@ -23,6 +23,7 @@ try { if (!localStorage.getItem('keytones-view-v1')) localStorage.setItem('keyto
 <style>
   #lp-view #lp-grid { display: none !important; }        /* keytones' drawn Launchpad: LP grid takes its place */
   #lp-view .lpg-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+  #settings-panel { transition: none !important; } /* opens / closes at once: an animated width resized LP grid on every frame (and the Settings tabs switch instantly) */
   #lp-view[hidden] { display: flex !important; visibility: hidden; pointer-events: none; } /* (kept laid out, so LP grid keeps running) */
 </style>""")
 bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kt-filter.js'), encoding='utf-8').read() + "</script>\n" + """<script>
