@@ -181,7 +181,7 @@ function settingsDown(r, c) {
 // modulation, and DELAY / REVERB on top — the order the effects are wired in (FX_ORDER). Top row: XY shortcuts.
 const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
-const TPL_KEY = 'groovebox-template';
+const TPL_KEY = 'lpgrid-template';
 function projectTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r === 5 ? 6 : r === 6 ? 5 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden); PRO: the detection row sits next to the bottom too
 function prefsDesc(r, c) {
@@ -216,8 +216,8 @@ function prefsDown(r, c) {
   if (p.key === 'splitViews') { syncSplit(); const cb = document.getElementById('ioSplit'); if (cb) cb.checked = !!prefs.splitViews; }
   say(`${p.name} ${prefs[p.key] ? 'on' : 'off'}`);
 }
-/* ---------- PROJECTS (A): 48 slots, saved to your claude.ai account when signed in, else this browser ---------- */
-const PROJ_SLOTS = 128, LOCAL_PROJ = 'groovebox-projects';
+/* ---------- PROJECTS (A): 128 slots, saved to your claude.ai account when signed in, else this browser ---------- */
+const PROJ_SLOTS = 128, LOCAL_PROJ = 'lpgrid-projects';
 let projects = {};      // slot → { savedAt, data }
 let currentProj = -1;   // slot last saved or loaded
 let projStore = {
@@ -298,7 +298,7 @@ let loopTarget = -1;
 const loopDB = (() => {
   let dbp = null;
   const open = () => (dbp ||= new Promise((res, rej) => {
-    try { const r = indexedDB.open('groovebox', 1); r.onupgradeneeded = () => r.result.createObjectStore('loops'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
+    try { const r = indexedDB.open('groovebox', 1) /* (the loops' database keeps its first name: renaming it would mean copying every recording) */; r.onupgradeneeded = () => r.result.createObjectStore('loops'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
     catch (e) { rej(e); }
   }));
   const write = fn => open().then(db => new Promise((res, rej) => { const t = db.transaction('loops', 'readwrite'); fn(t.objectStore('loops')); t.oncomplete = res; t.onerror = () => rej(t.error); }));
@@ -773,7 +773,7 @@ function projSlotAt(r, c) {
 let projTarget = -1; // an empty slot you tapped: SAVE saves there
 // project names: a saved project keeps its name in its record (so it travels with your account);
 // built-in and unsaved slots keep theirs in this browser. Double-tap a slot on the PROJECTS page (on screen) to rename it.
-const PROJ_NAMES_KEY = 'groovebox-project-names';
+const PROJ_NAMES_KEY = 'lpgrid-project-names';
 let projNames = {}; try { projNames = JSON.parse(localStorage.getItem(PROJ_NAMES_KEY) || '{}'); } catch (e) {}
 const projName = slot => (projects[slot] && projects[slot].name) || projNames[slot] || (!projects[slot] && DEMOS[slot] ? DEMOS[slot].name : '');
 function renameProject(slot, b) {

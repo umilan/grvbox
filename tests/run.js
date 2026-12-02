@@ -68,8 +68,8 @@ const ok = (name, cond, info = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  
       localStorage.setItem('groovebox-prefs', JSON.stringify({ lastSong: 3, theme: 'custom', customTheme: { name: 'Old', tokens: { idle: ['#808080', 2], idleB: ['#404040', 1], active: ['#bfbfbf', 3], space: ['#1e1e1e', 0], played: ['rgba(255,255,255,0.2)', 0], column: ['#8d8d8d', 1], actSongs: ['#ff0000', 5], copied: ['#2fbf4f', 21] }, base: {} } })); } });
     const q = await c2.newPage(); q.on('pageerror', e => errs.push('upgrade: ' + e.message));
     await q.goto(base + 'lpgrid.html'); await q.waitForTimeout(800);
-    const u = await q.evaluate(() => { const t = prefs.customTheme.tokens; return { last: prefs.lastProject, oldKey: 'lastSong' in prefs, act: !!t.actProjects && !t.actSongs, col: t.column[0], dup: t.copied[0], ver: prefs.dataVer, steps: PREFS_UPGRADES.length }; });
-    ok('old settings are upgraded once, in order', u.last === 3 && !u.oldKey && u.act && u.col === '#535353' && u.dup === '#ffe14a' && u.ver === u.steps, JSON.stringify(u));
+    const u = await q.evaluate(() => { const t = prefs.customTheme.tokens; return { moved: localStorage.getItem('groovebox-prefs') === null && !!localStorage.getItem('lpgrid-prefs'), last: prefs.lastProject, oldKey: 'lastSong' in prefs, act: !!t.actProjects && !t.actSongs, col: t.column[0], dup: t.copied[0], ver: prefs.dataVer, steps: PREFS_UPGRADES.length }; });
+    ok('old settings are moved to lpgrid-* and upgraded once, in order', u.moved && u.last === 3 && !u.oldKey && u.act && u.col === '#535353' && u.dup === '#ffe14a' && u.ver === u.steps, JSON.stringify(u));
     await c2.close();
   }
 

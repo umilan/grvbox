@@ -1,5 +1,15 @@
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.07';
+const APP_VERSION = 'v3.08';
+// browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
+try {
+  [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
+   ['groovebox-projects', 'lpgrid-projects'], ['groovebox-project-names', 'lpgrid-project-names']].forEach(([from, to]) => {
+    const v = localStorage.getItem(from);
+    if (v !== null && localStorage.getItem(to) === null) localStorage.setItem(to, v);
+    if (v !== null) localStorage.removeItem(from);
+  });
+  ['groovebox-labels', 'groovebox-labels-v2'].forEach(k => localStorage.removeItem(k)); // (older button names, reset long ago)
+} catch (e) { /* storage unavailable */ }
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -7,7 +17,7 @@ addEventListener('error', e => {
   d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#5a1410;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 system-ui,sans-serif';
   d.textContent = `Something went wrong (${APP_VERSION}): ${e.message}. `;
   const b = document.createElement('button'); b.textContent = 'Reset app settings and reload'; b.style.cssText = 'margin-left:6px;padding:4px 8px';
-  b.onclick = () => { try { localStorage.removeItem('groovebox-prefs'); } catch (_) {} location.reload(); }; // projects and loops are kept
+  b.onclick = () => { try { localStorage.removeItem('lpgrid-prefs'); } catch (_) {} location.reload(); }; // projects and loops are kept
   d.append(b); document.body.append(d);
 }); // shown in the grid's top-left corner; bumped with every change
 

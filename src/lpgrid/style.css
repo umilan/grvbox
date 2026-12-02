@@ -318,7 +318,6 @@
   .blinkon .grid .btn.btn.pad.ktdet.ktdet { filter: none; } /* a note keytones detects: blinks in its colour (over a pressed / played note too) */
   .ktframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 900; background: #111; display: none; }
   .ktframe.show { display: block; }
-  .ktback { position: fixed; left: 8px; bottom: 8px; z-index: 901; font: 600 12px/1 var(--font, system-ui); padding: 8px 10px; border-radius: 8px; border: 1px solid #555; background: #222d; color: #eee; cursor: pointer; }
   .btn.pad.alldim { background: var(--all-dim); color: var(--all-dim-ink); }
   .btn.pad.allkey { background: var(--all-key, var(--all-dim)); color: var(--all-key-ink, var(--all-dim-ink)); }
   .btn.pad.dim { background: var(--dim); color: var(--dim-ink); }

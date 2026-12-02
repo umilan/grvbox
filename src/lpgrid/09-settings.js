@@ -104,9 +104,6 @@ document.querySelectorAll('#ioUi button').forEach(b => b.addEventListener('click
 }));
 ioDlg.addEventListener('close', () => { if (ktSet) ioTab('lp'); ioDlg.classList.remove('over'); });
 window.addEventListener('resize', () => { if (ktSet) ktSync(); });
-const ktBack = Object.assign(document.createElement('button'), { type: 'button', className: 'ktback', hidden: true, textContent: `\u2190 LP grid ${APP_VERSION}` });
-ktBack.addEventListener('click', () => ktToggle(false));
-document.body.append(ktBack);
 function ktPost() { if (ktFrame && ktReady && (prefs.ktAlgo !== 'off' || !ktUI)) ktFrame.contentWindow.postMessage({ kt: 'algo', id: prefs.ktAlgo || 'off', hidden: !ktUI }, '*'); } // (with detection OFF here, the keytones screen keeps its own choice)
 function ktSync() {
   if (KT_HOSTED) { const u = $io('ioUi'); if (u) u.closest('.row').hidden = true; return; } // (keytones' own view switch replaces the Screen switcher)
@@ -125,7 +122,6 @@ function ktSync() {
     if (ktReady) ktFrame.contentWindow.postMessage({ kt: 'settingsOnly', on: ktSet && !ktUI }, '*');
   }
   ktPost();
-  ktBack.hidden = true; // (the back button now sits in the keytones top bar)
   document.querySelectorAll('#ioUi button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.u === 'kt') === ktUI))); // Settings > Screen
 
 }

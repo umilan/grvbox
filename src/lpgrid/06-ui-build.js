@@ -21,8 +21,7 @@ function pressable(b, onDown, onUp) {
 }
 /* ---------- rename by double-click / double-tap ---------- */
 // v3 key: a one-time reset of all custom names after buttons moved (older keys are removed)
-const LABEL_KEY = 'groovebox-labels-v3';
-try { localStorage.removeItem('groovebox-labels'); localStorage.removeItem('groovebox-labels-v2'); } catch (e) {}
+const LABEL_KEY = 'lpgrid-labels';
 let customLabels = {};
 try { customLabels = JSON.parse(localStorage.getItem(LABEL_KEY) || '{}') || {}; } catch (e) { customLabels = {}; }
 // Layout v2 swapped the top row and the side column: move saved names to the new button ids

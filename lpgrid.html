@@ -330,7 +330,6 @@
   .blinkon .grid .btn.btn.pad.ktdet.ktdet { filter: none; } /* a note keytones detects: blinks in its colour (over a pressed / played note too) */
   .ktframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 900; background: #111; display: none; }
   .ktframe.show { display: block; }
-  .ktback { position: fixed; left: 8px; bottom: 8px; z-index: 901; font: 600 12px/1 var(--font, system-ui); padding: 8px 10px; border-radius: 8px; border: 1px solid #555; background: #222d; color: #eee; cursor: pointer; }
   .btn.pad.alldim { background: var(--all-dim); color: var(--all-dim-ink); }
   .btn.pad.allkey { background: var(--all-key, var(--all-dim)); color: var(--all-key-ink, var(--all-dim-ink)); }
   .btn.pad.dim { background: var(--dim); color: var(--dim-ink); }
@@ -486,7 +485,17 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.07';
+const APP_VERSION = 'v3.08';
+// browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
+try {
+  [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
+   ['groovebox-projects', 'lpgrid-projects'], ['groovebox-project-names', 'lpgrid-project-names']].forEach(([from, to]) => {
+    const v = localStorage.getItem(from);
+    if (v !== null && localStorage.getItem(to) === null) localStorage.setItem(to, v);
+    if (v !== null) localStorage.removeItem(from);
+  });
+  ['groovebox-labels', 'groovebox-labels-v2'].forEach(k => localStorage.removeItem(k)); // (older button names, reset long ago)
+} catch (e) { /* storage unavailable */ }
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -494,7 +503,7 @@ addEventListener('error', e => {
   d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#5a1410;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 system-ui,sans-serif';
   d.textContent = `Something went wrong (${APP_VERSION}): ${e.message}. `;
   const b = document.createElement('button'); b.textContent = 'Reset app settings and reload'; b.style.cssText = 'margin-left:6px;padding:4px 8px';
-  b.onclick = () => { try { localStorage.removeItem('groovebox-prefs'); } catch (_) {} location.reload(); }; // projects and loops are kept
+  b.onclick = () => { try { localStorage.removeItem('lpgrid-prefs'); } catch (_) {} location.reload(); }; // projects and loops are kept
   d.append(b); document.body.append(d);
 }); // shown in the grid's top-left corner; bumped with every change
 
@@ -1174,7 +1183,7 @@ const PREFS = [
   { key: 'smoothLvl', value: 2, label: 'MID', name: 'XY smoothing medium' },
   { key: 'smoothLvl', value: 3, label: 'HIGH', name: 'XY smoothing high' },
 ];
-const PREFS_KEY = 'groovebox-prefs';
+const PREFS_KEY = 'lpgrid-prefs';
 // row 3: new-project template (sounds, kits, loops, FX, mix, ARP, tempo of the current project; clips left out)
 PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-project template' };
 PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New projects use the built-in setup again' };
@@ -2016,8 +2025,7 @@ function pressable(b, onDown, onUp) {
 }
 /* ---------- rename by double-click / double-tap ---------- */
 // v3 key: a one-time reset of all custom names after buttons moved (older keys are removed)
-const LABEL_KEY = 'groovebox-labels-v3';
-try { localStorage.removeItem('groovebox-labels'); localStorage.removeItem('groovebox-labels-v2'); } catch (e) {}
+const LABEL_KEY = 'lpgrid-labels';
 let customLabels = {};
 try { customLabels = JSON.parse(localStorage.getItem(LABEL_KEY) || '{}') || {}; } catch (e) { customLabels = {}; }
 // Layout v2 swapped the top row and the side column: move saved names to the new button ids
@@ -2629,7 +2637,7 @@ function settingsDown(r, c) {
 // modulation, and DELAY / REVERB on top — the order the effects are wired in (FX_ORDER). Top row: XY shortcuts.
 const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
-const TPL_KEY = 'groovebox-template';
+const TPL_KEY = 'lpgrid-template';
 function projectTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r === 5 ? 6 : r === 6 ? 5 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden); PRO: the detection row sits next to the bottom too
 function prefsDesc(r, c) {
@@ -2664,8 +2672,8 @@ function prefsDown(r, c) {
   if (p.key === 'splitViews') { syncSplit(); const cb = document.getElementById('ioSplit'); if (cb) cb.checked = !!prefs.splitViews; }
   say(`${p.name} ${prefs[p.key] ? 'on' : 'off'}`);
 }
-/* ---------- PROJECTS (A): 48 slots, saved to your claude.ai account when signed in, else this browser ---------- */
-const PROJ_SLOTS = 128, LOCAL_PROJ = 'groovebox-projects';
+/* ---------- PROJECTS (A): 128 slots, saved to your claude.ai account when signed in, else this browser ---------- */
+const PROJ_SLOTS = 128, LOCAL_PROJ = 'lpgrid-projects';
 let projects = {};      // slot → { savedAt, data }
 let currentProj = -1;   // slot last saved or loaded
 let projStore = {
@@ -2746,7 +2754,7 @@ let loopTarget = -1;
 const loopDB = (() => {
   let dbp = null;
   const open = () => (dbp ||= new Promise((res, rej) => {
-    try { const r = indexedDB.open('groovebox', 1); r.onupgradeneeded = () => r.result.createObjectStore('loops'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
+    try { const r = indexedDB.open('groovebox', 1) /* (the loops' database keeps its first name: renaming it would mean copying every recording) */; r.onupgradeneeded = () => r.result.createObjectStore('loops'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }
     catch (e) { rej(e); }
   }));
   const write = fn => open().then(db => new Promise((res, rej) => { const t = db.transaction('loops', 'readwrite'); fn(t.objectStore('loops')); t.oncomplete = res; t.onerror = () => rej(t.error); }));
@@ -3221,7 +3229,7 @@ function projSlotAt(r, c) {
 let projTarget = -1; // an empty slot you tapped: SAVE saves there
 // project names: a saved project keeps its name in its record (so it travels with your account);
 // built-in and unsaved slots keep theirs in this browser. Double-tap a slot on the PROJECTS page (on screen) to rename it.
-const PROJ_NAMES_KEY = 'groovebox-project-names';
+const PROJ_NAMES_KEY = 'lpgrid-project-names';
 let projNames = {}; try { projNames = JSON.parse(localStorage.getItem(PROJ_NAMES_KEY) || '{}'); } catch (e) {}
 const projName = slot => (projects[slot] && projects[slot].name) || projNames[slot] || (!projects[slot] && DEMOS[slot] ? DEMOS[slot].name : '');
 function renameProject(slot, b) {
@@ -5011,9 +5019,6 @@ document.querySelectorAll('#ioUi button').forEach(b => b.addEventListener('click
 }));
 ioDlg.addEventListener('close', () => { if (ktSet) ioTab('lp'); ioDlg.classList.remove('over'); });
 window.addEventListener('resize', () => { if (ktSet) ktSync(); });
-const ktBack = Object.assign(document.createElement('button'), { type: 'button', className: 'ktback', hidden: true, textContent: `\u2190 LP grid ${APP_VERSION}` });
-ktBack.addEventListener('click', () => ktToggle(false));
-document.body.append(ktBack);
 function ktPost() { if (ktFrame && ktReady && (prefs.ktAlgo !== 'off' || !ktUI)) ktFrame.contentWindow.postMessage({ kt: 'algo', id: prefs.ktAlgo || 'off', hidden: !ktUI }, '*'); } // (with detection OFF here, the keytones screen keeps its own choice)
 function ktSync() {
   if (KT_HOSTED) { const u = $io('ioUi'); if (u) u.closest('.row').hidden = true; return; } // (keytones' own view switch replaces the Screen switcher)
@@ -5032,7 +5037,6 @@ function ktSync() {
     if (ktReady) ktFrame.contentWindow.postMessage({ kt: 'settingsOnly', on: ktSet && !ktUI }, '*');
   }
   ktPost();
-  ktBack.hidden = true; // (the back button now sits in the keytones top bar)
   document.querySelectorAll('#ioUi button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.u === 'kt') === ktUI))); // Settings > Screen
 
 }

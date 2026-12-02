@@ -342,7 +342,7 @@ const PREFS = [
   { key: 'smoothLvl', value: 2, label: 'MID', name: 'XY smoothing medium' },
   { key: 'smoothLvl', value: 3, label: 'HIGH', name: 'XY smoothing high' },
 ];
-const PREFS_KEY = 'groovebox-prefs';
+const PREFS_KEY = 'lpgrid-prefs';
 // row 3: new-project template (sounds, kits, loops, FX, mix, ARP, tempo of the current project; clips left out)
 PREFS[16] = { action: 'tplSave', label: 'SAVE AS\nTEMPLATE', name: 'Save the current setup as the new-project template' };
 PREFS[17] = { action: 'tplReset', label: 'DEFAULT\nTEMPLATE', name: 'New projects use the built-in setup again' };
