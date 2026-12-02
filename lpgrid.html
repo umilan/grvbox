@@ -486,7 +486,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.03';
+const APP_VERSION = 'v3.04';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -870,8 +870,17 @@ S.tracks[7].lp = { v: 2, speed: 3, start: 0, frac: 3, pitch: 3 };
    saving into one of these slots puts your project there instead, and deleting your save brings the demo back. */
 const FXI = n => FX.findIndex(f => f.n === n);
 // spec: { bpm, swing, tracks: [{ p: preset, fx: { DELAY: [mix, time, fb, tone] \u2026 }, notes: [[step, note, len]], len, vol, loop, lp }] }
+// project format: each step upgrades projects saved before it (in order; add new steps at the end)
+const PROJECT_UPGRADES = [
+  [2, 'volume on the 0\u20133 scale (was 0\u20135)', p => p.tracks.forEach(d => {
+    if (d.vol !== undefined) d.vol = volFromOld(d.vol);
+    (d.clips || []).forEach(cl => cl && (cl.auto || []).forEach(a => { if (a.k === 'vol') a.v = volFromOld(a.v); }));
+  })],
+  [3, 'v2.85: time sliders run shortest \u2192 longest from the bottom', p => flipOldRates(p)],
+];
+const PROJECT_VERSION = PROJECT_UPGRADES[PROJECT_UPGRADES.length - 1][0];
 function makeProject(spec) {
-  const st = { v: 3, bpm: spec.bpm, swing: spec.swing || 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
+  const st = { v: PROJECT_VERSION, bpm: spec.bpm, swing: spec.swing || 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   spec.tracks.forEach(d => {
     const fx = Object.keys(d.fx || {}).map(FXI), t = newTrack(d.p, fx);
     Object.entries(d.fx || {}).forEach(([n, v]) => { if (v) { const a = [...v, ...FX[FXI(n)].d.slice(v.length)]; if (FLIPPED[n] !== undefined && FLIPPED[n] < v.length) a[FLIPPED[n]] = 7 - a[FLIPPED[n]]; t.fxP[FXI(n)] = a; } });
@@ -948,7 +957,7 @@ DEMOS[1].data = JSON.stringify(projectState());
 // slot 1 = EMPTY, the project the app starts with: no clips; one track per SND tab — 1 drum kit, 2 bass, 3 synth,
 // 4 pad, 5 real instrument, 6 hit, 7 FX sound, 8 the first audio loop
 function emptyProject() {
-  const st = { v: 3, bpm: 120, swing: 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
+  const st = { v: PROJECT_VERSION, bpm: 120, swing: 0, clickSnd: 0, clickVel: 5, oct: 2, transpose: 0, tracks: [] };
   for (let i = 0; i < 8; i++) {
     const t = newTrack(i >= 1 && i <= 6 ? SND_TABS[i][0] : 0);
     if (i === 0) { t.kit = buildKit(KITS[0]); t.kitName = KITS[0].n; t.split = true; }
@@ -1175,7 +1184,28 @@ PREFS[18] = { key: 'keepSnd', label: 'KEEP SND\nSETTINGS', name: 'Keep the SND s
 PREFS[55] = { key: 'rename', label: 'RENAME\nBTNS', name: 'Rename edge buttons by double-tap' }; // bottom-right pad
 const prefs = { ktAlgo: 'off', flash: true, keyFlash: true, otherNotes: true, recWait: true, smoothLvl: 2, rename: false, clockOut: false, clockIn: false };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
-if (prefs.lastSong !== undefined) { if (prefs.lastProject === undefined) prefs.lastProject = prefs.lastSong; delete prefs.lastSong; } // v3.01: songs are projects
+/* ---------- saved-data upgrades ----------
+   Settings saved by an older version are brought up to date once, in order (prefs.dataVer = steps done).
+   Add a step at the end when a stored format changes; never edit or reorder old steps. Projects have their
+   own list (PROJECT_UPGRADES, by project format p.v). */
+const PREFS_UPGRADES = [
+  ['v1.67: Custom themes made from Mono had the highlighted column at #8d8d8d', P => {
+    const t = P.customTheme && P.customTheme.tokens;
+    if (t && /^#8d8d8d$/i.test((t.column || [])[0] || '')) t.column = ['#535353', 1]; }],
+  ['v2.57: DUP blinks yellow (it was the green success colour)', P => {
+    [P.customTheme?.tokens, P.customTheme?.base].forEach(t => { if (t && Array.isArray(t.copied) && /^#2fbf4f/i.test(t.copied[0] || '')) t.copied = ['#ffe14a', 13]; }); }],
+  ['v3.01: songs are projects', P => {
+    if (P.lastSong !== undefined) { if (P.lastProject === undefined) P.lastProject = P.lastSong; delete P.lastSong; }
+    [P.customTheme?.tokens, P.customTheme?.base].forEach(t => { if (t && t.actSongs) { t.actProjects ||= t.actSongs; delete t.actSongs; } }); }],
+];
+{
+  const done = prefs.dataVer ?? (prefs.dupFix ? 2 : prefs.colFix ? 1 : 0); // (older versions kept one flag per fix)
+  if (done < PREFS_UPGRADES.length) {
+    PREFS_UPGRADES.slice(done).forEach(([, up]) => { try { up(prefs); } catch (e) { console.warn('settings upgrade failed', e); } });
+    prefs.dataVer = PREFS_UPGRADES.length; delete prefs.colFix; delete prefs.dupFix;
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+  }
+}
 if (prefs.smoothAmt !== undefined) { // older on/off + amount settings
   prefs.smoothLvl = prefs.smooth === false ? 0 : prefs.smoothAmt + 1;
   delete prefs.smooth; delete prefs.smoothAmt;
@@ -2670,17 +2700,13 @@ let projStore = {
 })();
 function projectState() {
   return {
-    v: 3, bpm: S.bpm, swing: S.swing, clickSnd: S.clickSnd, clickVel: S.clickVel, oct: S.oct, transpose: S.transpose,
+    v: PROJECT_VERSION, bpm: S.bpm, swing: S.swing, clickSnd: S.clickSnd, clickVel: S.clickVel, oct: S.oct, transpose: S.transpose,
     tracks: S.tracks.map(t => ({ preset: t.preset, L: t.L, fxOn: t.fxOn, fxP: t.fxP, fxFocus: t.fxFocus, lp: t.lp, clips: t.clips,
       active: t.active, stopped: t.stopped, arp: t.arp, latch: t.latch, rpt: t.rpt, sliceMode: t.sliceMode, fullVel: t.fullVel, chop: t.chop, slices: t.slices, split: t.split, kit: t.kit, kitName: t.kitName, kitSel: t.kitSel, mute: t.mute, solo: t.solo, vol: t.vol, last: t.last, loop: t.loop })),
   };
 }
 function applyProject(p) {
-  if (!p.v || p.v < 2) p.tracks.forEach(d => { // older volume scale
-    if (d.vol !== undefined) d.vol = volFromOld(d.vol);
-    (d.clips || []).forEach(cl => cl && (cl.auto || []).forEach(a => { if (a.k === 'vol') a.v = volFromOld(a.v); }));
-  });
-  if (!p.v || p.v < 3) flipOldRates(p); // time sliders now run shortest \u2192 longest from the bottom
+  PROJECT_UPGRADES.forEach(([to, , up]) => { if ((p.v || 0) < to) up(p); }); p.v = PROJECT_VERSION; // (saved by an older version)
   ['bpm', 'swing', 'clickSnd', 'clickVel', 'oct', 'transpose'].forEach(k => { if (p[k] !== undefined) S[k] = p[k]; });
   S.tracks.forEach(stopLoop); // a loop from the project before must not keep playing
   p.tracks.forEach((d, i) => { if (S.tracks[i]) Object.assign(S.tracks[i], d, { queued: null, sel: -1 }); });
@@ -4717,15 +4743,6 @@ function inkFor(col) {
   const m = /^rgba?\(([^)]+)\)/.exec(col), n = m ? 0 : parseInt(col.slice(1, 7), 16);
   const [r, g, b] = m ? m[1].split(',').map(Number) : [n >> 16, (n >> 8) & 255, n & 255];
   return (.2126 * r + .7152 * g + .0722 * b) / 255 > .55 ? '#141414' : '#f2f2f2';
-}
-// one-time update (v1.67): Custom themes made from Mono before v1.66 had the highlighted column at #8d8d8d
-if (prefs.customTheme && prefs.customTheme.tokens && !prefs.colFix && /^#8d8d8d$/i.test((prefs.customTheme.tokens.column || [])[0] || '')) {
-  prefs.customTheme.tokens.column = ['#535353', 1]; prefs.colFix = 1; try { savePrefs(); } catch (e) {}
-}
-[prefs.customTheme?.tokens, prefs.customTheme?.base].forEach(t => { if (t && t.actSongs) { t.actProjects ||= t.actSongs; delete t.actSongs; } }); // v3.01: SONGS is PROJECTS
-if (prefs.customTheme && prefs.customTheme.tokens && !prefs.dupFix) { // v2.57: DUP blinks yellow (it was the green success colour)
-  [prefs.customTheme.tokens, prefs.customTheme.base].forEach(t => { if (t && Array.isArray(t.copied) && /^#2fbf4f/i.test(t.copied[0] || '')) t.copied = ['#ffe14a', 13]; });
-  prefs.dupFix = 1; try { savePrefs(); } catch (e) {}
 }
 if (prefs.customTheme && prefs.customTheme.tokens) {
   try {

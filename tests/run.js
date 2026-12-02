@@ -1,0 +1,92 @@
+// LP grid smoke tests (headless Chromium via Playwright).
+//   node tests/run.js            serves the repo root on a free port and checks lpgrid.html + index.html
+// Each test prints PASS/FAIL; the exit code is the number of failures.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.json': 'application/json', '.wav': 'audio/wav' };
+const server = http.createServer((req, res) => {
+  const f = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+});
+const TONE = path.join(__dirname, 'tone440.wav'); // 440 Hz test tone as the fake mic (made by the test if missing)
+function makeTone() {
+  if (fs.existsSync(TONE)) return;
+  const sr = 48000, n = sr * 30, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 16000), 44 + i * 2);
+  fs.writeFileSync(TONE, b);
+}
+let fails = 0;
+const ok = (name, cond, info = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${info ? '  ' + info : ''}`); if (!cond) fails++; };
+
+(async () => {
+  makeTone();
+  await new Promise(r => server.listen(0, r));
+  const base = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${TONE}`] });
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, permissions: ['microphone'] });
+  const errs = [];
+  const page = async url => { const p = await ctx.newPage(); p.on('pageerror', e => errs.push(`${url}: ${e.message}`)); await p.goto(base + url); await p.waitForTimeout(1200); return p; };
+
+  // ---------- LP grid on its own ----------
+  const p = await page('lpgrid.html');
+  ok('loads, version shown', /^v\d+\.\d+$/.test(await p.evaluate(() => APP_VERSION)));
+  ok('starts on project 1 EMPTY, no clips', await p.evaluate(() => currentProj === 0 && S.tracks.every(t => t.clips.every(c => !c))));
+  ok('8 tracks: kit, bass, synth, pad, real, hit, fx, loop', await p.evaluate(() => S.tracks[0].split && S.tracks[7].loop === 0));
+  for (const lay of ['pro', 'mini']) {
+    const r = await p.evaluate(l => { setLayout(l, 't'); const vis = [...grid.children].filter(e => !e.hidden && e.classList.contains('btn')); return { n: vis.length, hw: new Set(vis.map(e => e._hw)).size }; }, lay);
+    ok(`${lay} layout: every button has its own Launchpad id`, r.n === r.hw, `${r.hw}/${r.n}`);
+  }
+  await p.evaluate(() => setLayout('pro', 't'));
+  ok('every page draws without errors', await p.evaluate(() => { const pages = [[0, false], [0, true], [1, false], [1, true], [2, false], [2, true], [3, false], [3, true], [4, false]];
+    for (const [m, p2] of pages) { activeMode = m; page2 = p2; render(); } appSettings = true; render(); appSettings = false; settings = true; render(); settings = false; openProjects('load'); render(); projPage = false; render(); return true; }));
+  // recording: clip length snaps to the bars you played (REC WAITS: the first note starts playback)
+  const rec = await p.evaluate(async () => {
+    S.bpm = 240; const tr = S.tracks[1]; curTrack = 1; tr.clips = tr.clips.map(() => null); tr.active = -1; prefs.recOffset = 0;
+    setRec(true); const cl = tr.clips[tr.active], sd = 62.5, t0 = performance.now();
+    for (const i of [0, 4, 8, 18, 22]) { await new Promise(r => setTimeout(r, Math.max(0, t0 + i * sd + 60 - performance.now()))); recordOff(recordOn(1, 60)); }
+    await new Promise(r => setTimeout(r, Math.max(0, t0 + 33 * sd - performance.now()))); setRec(false); stopPlay(); S.bpm = 120;
+    return { len: clipLen(cl), n: cl.notes.length };
+  });
+  ok('recording grows to 32 steps for two played bars', rec.len === 32 && rec.n === 5, JSON.stringify(rec));
+  ok('step editor zooms out a 64-step clip to 32 pads', await p.evaluate(() => { const L = stepLayout({ len: 64, notes: [] }); return L.z === 2 && L.pads === 32; }));
+  ok('sequencer clock ticks (worker or timer)', await p.evaluate(async () => { startPlay(); const s0 = step; await new Promise(r => setTimeout(r, 700)); const ran = step - s0; stopPlay(); return ran >= 4; }));
+  ok('theme editor lists every colour', await p.evaluate(() => { ioOpen(true); edOpen(true); edRender(); const n = document.querySelectorAll('#ioEdList .edrow').length; edOpen(false); ioOpen(false); return n === TOKENS.length; }));
+  ok('theme export is valid JSON', await p.evaluate(() => { try { return !!JSON.parse(themeText()).tokens.idle; } catch (e) { return false; } }));
+  ok('old project data is upgraded (volume scale, time sliders)', await p.evaluate(() => { const fx = FX.findIndex(f => f.n === 'CHORUS'); const old = JSON.parse(JSON.stringify(projectState())); old.v = 2; old.tracks[0].fxP[fx] = [4, 2, 3]; applyProject(old); return S.tracks[0].fxP[fx][1] === 5; }));
+  ok('project rename keeps the name', await p.evaluate(() => { projNames[40] = 'Test'; return projName(40) === 'Test'; }));
+  await p.close();
+
+  // ---------- settings saved by an older version are upgraded ----------
+  {
+    const c2 = await browser.newContext();
+    await c2.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1;
+      localStorage.setItem('groovebox-prefs', JSON.stringify({ lastSong: 3, theme: 'custom', customTheme: { name: 'Old', tokens: { idle: ['#808080', 2], idleB: ['#404040', 1], active: ['#bfbfbf', 3], space: ['#1e1e1e', 0], played: ['rgba(255,255,255,0.2)', 0], column: ['#8d8d8d', 1], actSongs: ['#ff0000', 5], copied: ['#2fbf4f', 21] }, base: {} } })); } });
+    const q = await c2.newPage(); q.on('pageerror', e => errs.push('upgrade: ' + e.message));
+    await q.goto(base + 'lpgrid.html'); await q.waitForTimeout(800);
+    const u = await q.evaluate(() => { const t = prefs.customTheme.tokens; return { last: prefs.lastProject, oldKey: 'lastSong' in prefs, act: !!t.actProjects && !t.actSongs, col: t.column[0], dup: t.copied[0], ver: prefs.dataVer, steps: PREFS_UPGRADES.length }; });
+    ok('old settings are upgraded once, in order', u.last === 3 && !u.oldKey && u.act && u.col === '#535353' && u.dup === '#ffe14a' && u.ver === u.steps, JSON.stringify(u));
+    await c2.close();
+  }
+
+  // ---------- keytones with LP grid inside (index.html) ----------
+  const h = await page('index.html');
+  const lp = h.frames().find(f => f.url().includes('lpgrid'));
+  ok('index.html: LP grid runs inside keytones', !!lp && await lp.evaluate(() => KT_HOSTED));
+  await lp.evaluate(() => { activeMode = 3; page2 = false; curTrack = 1; render(); prefsDown(6, 1); }); // grid settings: M4 YIN
+  await h.waitForTimeout(3000);
+  ok('grid settings algorithm reaches keytones', await h.evaluate(() => pitchAlgo === 'yin'));
+  ok('a 440 Hz tone lights A4 on the KEYS page', await lp.evaluate(() => ktNotes.has(69) && document.querySelectorAll('.btn.pad.ktdet').length > 0));
+  ok('keytones keys play an LP grid track', await (async () => {
+    await lp.evaluate(() => { window._v = 0; const o = voice; window.voice = (...a) => { window._v++; return o(...a); }; });
+    await h.evaluate(() => { noteOn(0, 4); noteOff(0, 4); }); await h.waitForTimeout(200); return lp.evaluate(() => window._v > 0); })());
+  await h.close();
+
+  ok('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await browser.close(); server.close();
+  console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+  process.exit(fails);
+})();
