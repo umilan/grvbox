@@ -13,6 +13,7 @@ PARTS = [
     '04-audio.js',          # voices, ARP / LATCH, effects
     '05-sequencer.js',      # clock, scheduler, metronome, automation, recording
     '06-ui-build.js',       # building the buttons, rename, CLEAR / DUP, tap tempo
+    '07-pages.js',          # the pages: each section's desc (how pads look) and down (what a press does)
     '07-actions.js',        # pad layouts, projects, loops, XY, clips, swipe, computer keyboard, presses
     '08-render.js',         # drawing pads, controller layouts, Launchpad, themes
     '09-settings.js',       # Settings dialog, keytones bridge, theme editor
