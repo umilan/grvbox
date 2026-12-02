@@ -2,13 +2,14 @@
 title: Settings
 summary: Grid settings (pads) and the Settings panel, with defaults.
 sources: [src/lpgrid/02-state.js (PREFS), src/lpgrid/markup.html, src/lpgrid/09-settings.js]
-updated: v3.16
+updated: v3.17
 ---
 
 # Settings
 
 Two places: **grid settings** (SETTINGS key, on the pads — `PREFS`) and the **Settings panel** (⚙, a side
-panel with LP GRID / KEYTONES tabs and a filter box at the top). Both are saved in `lpgrid-prefs`.
+panel with LP GRID / KEYTONES tabs and a filter box at the top). Both are saved in `lpgrid-prefs`. The panel uses keytones' look and follows keytones' **UI hue / tint**
+(keytones Settings > COLORS > UI; read from `keytones-ui-hue-v1` / `keytones-ui-tint-v1`, live via the `storage` event).
 
 ## Grid settings (pads)
 | pad | default | does |

@@ -591,3 +591,12 @@ function ioLearn() {
 }
 $io('ioLearnClear').addEventListener('click', () => { commit(); prefs.midiMap = []; savePrefs(); ioLearn(); say('MIDI learn · all links forgotten (UNDO brings them back)'); });
 ioLearn();
+
+/* ---------- Settings panel colours follow keytones' UI hue / tint (Settings > COLORS > UI, same browser storage) ---------- */
+function ktUiColor() {
+  let h = 240, t = 100;
+  try { const hv = localStorage.getItem('keytones-ui-hue-v1'), tv = localStorage.getItem('keytones-ui-tint-v1'); if (hv !== null && isFinite(+hv)) h = +hv; if (tv !== null && isFinite(+tv)) t = +tv; } catch (e) {}
+  const st = document.documentElement.style; st.setProperty('--kt-ui-h', h); st.setProperty('--kt-ui-sat', (t / 100).toFixed(2));
+}
+ktUiColor();
+addEventListener('storage', e => { if (!e.key || /^keytones-ui-(hue|tint)-v1$/.test(e.key)) ktUiColor(); }); // changed in keytones (around LP grid, or its own tab)

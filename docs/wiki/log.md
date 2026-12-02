@@ -18,3 +18,6 @@ on the pads; it filters keytones' panel too). keytones.md: `lp: filter` / `kt: f
 ## [2026-12-02] ingest | MIDI learn (v3.16)
 New page midi-learn.md; gestures.md (hold SETTINGS), settings.md (MIDI learn row), architecture.md (undo
 snapshots include prefs.midiMap); index.md lists the new page.
+
+## [2026-12-02] ingest | Settings panel follows keytones' UI tint (v3.17)
+settings.md: LP grid's Settings panel colours come from keytones' UI hue / tint (was a fixed navy).

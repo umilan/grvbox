@@ -151,8 +151,9 @@
   #ioDlg .io .io-filtered { display: none !important; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
-  #ioDlg, .lppal { --kt-h: 240; --kt-panel: hsl(var(--kt-h) 36.6% 8%); --kt-pop: hsl(var(--kt-h) 15% 15.7%);
-    --kt-text: hsl(245 100% 92.4% / .85); --kt-dim: hsl(245 100% 88.4% / .62); --kt-label: hsl(245 100% 92.4% / .75);
+  #ioDlg, .lppal { --kt-h: var(--kt-ui-h, 240); --kt-sat: var(--kt-ui-sat, 1); --kt-ht: calc(var(--kt-h) + 5); /* keytones' UI hue / tint (Settings > COLORS > UI) */
+    --kt-panel: hsl(var(--kt-h) calc(36.6% * var(--kt-sat)) 8%); --kt-pop: hsl(var(--kt-h) calc(15% * var(--kt-sat)) 15.7%);
+    --kt-text: hsl(var(--kt-ht) calc(100% * var(--kt-sat)) 92.4% / .85); --kt-dim: hsl(var(--kt-ht) calc(100% * var(--kt-sat)) 88.4% / .62); --kt-label: hsl(var(--kt-ht) calc(100% * var(--kt-sat)) 92.4% / .75);
     --kt-surface: rgba(255,255,255,.05); --kt-hint: rgba(255,255,255,.04); --kt-line: rgba(255,255,255,.10); --kt-hair: rgba(255,255,255,.08);
     --kt-strong: rgba(255,255,255,.12); --kt-focus: rgba(255,255,255,.22); --kt-plate: rgba(255,255,255,.14); --kt-plate-b: rgba(255,255,255,.20);
     --kt-accent: rgb(251, 91, 36); --kt-r: 4px; --kt-fs: 12px; --kt-ls: 1px;
