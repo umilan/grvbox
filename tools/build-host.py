@@ -42,6 +42,21 @@ bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file
   window.addEventListener('unhandledrejection', e => sendErr('unhandled promise: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
   const panel = document.getElementById('settings-panel'), sbtn = document.getElementById('settings-btn');
   const openKt = on => { if (panel && sbtn && on !== panel.classList.contains('open')) sbtn.click(); };
+  // LP grid's Settings live in this sidebar too (class lpg = showing them instead of keytones' settings)
+  window.lpgAcceptSettings = (dlg, css) => {
+    const st = document.createElement('style');
+    st.textContent = css + `
+      #settings-panel #ioDlg { position: static !important; inset: auto !important; width: 100% !important; height: auto !important; max-height: none !important;
+        flex: 1 1 auto; min-height: 0; margin: 0 !important; border: 0 !important; overflow-y: auto; z-index: auto; box-shadow: none; }
+      #settings-panel:not(.lpg) #ioDlg { display: none !important; }
+      #ioDlg [hidden] { display: none !important; }
+      #settings-panel.lpg > .sp-header, #settings-panel.lpg > .sp-body { display: none !important; }`;
+    document.head.append(st); panel.append(dlg); return document;
+  };
+  const showLp = on => { panel.classList.toggle('lpg', on); if (on) openKt(true); };
+  new MutationObserver(() => { // keytones closed its sidebar (⚙, swipe, ✕) while LP grid's settings showed: close those too
+    if (!panel.classList.contains('open') && panel.classList.contains('lpg')) { panel.classList.remove('lpg'); toLp({ kt: 'closeLpSettings' }); }
+  }).observe(panel, { attributes: true, attributeFilter: ['class'] });
   let lastNotes = '', algoSeen = null;
   window.addEventListener('message', e => {
     if (e.source !== fr.contentWindow) return;
@@ -52,7 +67,8 @@ bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file
       if (d.id !== 'off' && mode !== 'outside') setMode('outside');
       try { getCtx().resume(); } catch (_) {}
     }
-    else if (d.lp === 'ktSettings') openKt(true); // LP grid's Settings > KEYTONES tab
+    else if (d.lp === 'ktSettings') { showLp(false); openKt(true); } // LP grid's Settings > KEYTONES tab: same sidebar, keytones' settings
+    else if (d.lp === 'panel') { if (d.on) showLp(true); else if (panel.classList.contains('lpg')) { panel.classList.remove('lpg'); openKt(false); } }
     else if (d.lp === 'filter') { const f = document.querySelector('.lpgrid-find'); if (f) f.value = d.q || ''; ktFilter(d.q); } // LP grid's filter box
   });
   // Sound: keytones' own synth is replaced by LP grid's tracks (Settings > Audio > Sound = which track plays)
@@ -97,9 +113,8 @@ bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file
     tabs.innerHTML = '<button type="button" data-t="lp">LP GRID</button><button type="button" class="active" data-t="kt">KEYTONES</button>';
     tabs.querySelectorAll('button').forEach(b => { b.style.flex = '1'; });
     tabs.querySelector('[data-t="lp"]').addEventListener('click', () => {
-      openKt(false);
       if (currentView !== 'launchpad') setView('launchpad');
-      toLp({ kt: 'openLpSettings' });
+      toLp({ kt: 'openLpSettings' }); // (LP grid's settings take over this sidebar)
     });
     body.insertBefore(tabs, body.firstChild);
     const find = document.createElement('input'); find.type = 'search'; find.className = 'sp-select lpgrid-find'; find.placeholder = 'Filter settings\u2026';

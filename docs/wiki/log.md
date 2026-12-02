@@ -24,3 +24,7 @@ settings.md: LP grid's Settings panel colours come from keytones' UI hue / tint 
 
 ## [2026-12-02] ingest | instant Settings tabs (v3.18)
 keytones.md: on the host page keytones' settings panel opens / closes without its width animation.
+
+## [2026-12-02] ingest | one full-height sidebar for both apps' settings (v3.19)
+keytones.md: LP grid's Settings panel moves into keytones' sidebar on the host page (lpgAcceptSettings, ioDoc,
+class lpg, panel / closeLpSettings messages).

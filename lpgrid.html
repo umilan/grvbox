@@ -502,7 +502,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.18';
+const APP_VERSION = 'v3.19';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -5066,7 +5066,9 @@ function meterDesc(r, c) {
   return { label, tone: on || peak ? tone : 'empty', faded: silent || peak };
 }
 /* ---------- Audio & MIDI settings (I/O button in the top bar): a normal dialog, not on the grid ---------- */
-const ioDlg = document.getElementById('ioDlg'), $io = id => document.getElementById(id);
+// ioDoc: the document the Settings panel lives in (inside keytones it moves into keytones' own sidebar, see the end)
+let ioDoc = document, ioMoved = false, ioKeepPanel = false;
+const ioDlg = document.getElementById('ioDlg'), $io = id => ioDoc.getElementById(id) || document.getElementById(id);
 function ioSelect(sel, opts, value) { // opts: [[value, label]]
   sel.replaceChildren(...opts.map(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; return o; }));
   sel.value = opts.some(([v]) => v === value) ? value : opts[0][0];
@@ -5156,15 +5158,15 @@ const toHost = m => { if (KT_HOSTED) window.parent.postMessage(m, '*'); };
 const ktVoices = new Map(); // notes keytones is playing here: 'track:note' \u2192 voice
 let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set(), ktSet = false; // ktSet: Settings > KEYTONES tab open
 function ioTab(t) { // Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings panel, shown in the same place)
-  if (t === 'kt' && KT_HOSTED) { ioOpen(false); toHost({ lp: 'ktSettings' }); return; } // keytones opens its own panel
+  if (t === 'kt' && KT_HOSTED) { ioKeepPanel = true; ioDlg.close(); ioKeepPanel = false; toHost({ lp: 'ktSettings' }); return; } // keytones shows its own settings in the same sidebar
   if (t === 'kt' && ktUI) { ioOpen(false); if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'openSettings' }, '*'); return; } // on the keytones screen: its own panel
   if (t === 'kt') edOpen(false);
-  document.querySelectorAll('#ioTabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.t === t)));
+  ioDoc.querySelectorAll('#ioTabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.t === t)));
   $io('ioMain').hidden = t === 'kt'; $io('ioKt').hidden = t !== 'kt';
   ktSet = t === 'kt' && ioDlg.open; ktSync();
 }
-document.querySelectorAll('#ioTabs button').forEach(b => b.addEventListener('click', () => ioTab(b.dataset.t)));
-document.querySelectorAll('#ioUi button').forEach(b => b.addEventListener('click', () => { // Settings > Screen: LP GRID / KEYTONES (like tapping the version)
+ioDoc.querySelectorAll('#ioTabs button').forEach(b => b.addEventListener('click', () => ioTab(b.dataset.t)));
+ioDoc.querySelectorAll('#ioUi button').forEach(b => b.addEventListener('click', () => { // Settings > Screen: LP GRID / KEYTONES (like tapping the version)
   const kt = b.dataset.u === 'kt'; if (kt === ktUI) return;
   if (ktSet) ioTab('lp');
   ioDlg.classList.toggle('over', kt); ktToggle(kt);
@@ -5189,7 +5191,7 @@ function ktSync() {
     if (ktReady) ktFrame.contentWindow.postMessage({ kt: 'settingsOnly', on: ktSet && !ktUI }, '*');
   }
   ktPost();
-  document.querySelectorAll('#ioUi button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.u === 'kt') === ktUI))); // Settings > Screen
+  ioDoc.querySelectorAll('#ioUi button').forEach(b => b.setAttribute('aria-checked', String((b.dataset.u === 'kt') === ktUI))); // Settings > Screen
 
 }
 function ktToggle(on = !ktUI) { ktUI = on; ktSync(); say(ktUI ? 'Keytones \u00b7 tap \u2190 LP grid to come back' : 'LP grid'); }
@@ -5199,6 +5201,7 @@ window.addEventListener('message', e => {
     if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
     else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
+    else if (d.kt === 'closeLpSettings') { ioKeepPanel = true; ioOpen(false); ioKeepPanel = false; } // keytones closed its sidebar
     else if (d.kt === 'err') logError(d.msg, d.stack, 'keytones'); // keytones' own errors land in the same log
     else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
       audio();
@@ -5222,13 +5225,13 @@ toHost({ lp: 'ready', ver: APP_VERSION });
 renderTracks._last = ''; renderTracks();
 // the gear opens / closes the settings sidebar (not modal: the grid keeps working while it's open)
 function ioOpen(on) {
-  if (on && !ioDlg.open) { ioDlg.show(); ioAudio(); ioRefresh(); }
+  if (on && !ioDlg.open) { if (ioMoved) ioSyncVars(); ioDlg.show(); ioAudio(); ioRefresh(); if (ioMoved) toHost({ lp: 'panel', on: true }); }
   else if (!on && ioDlg.open) ioDlg.close();
-  document.documentElement.classList.toggle('io-open', ioDlg.open);
+  if (!ioMoved) document.documentElement.classList.toggle('io-open', ioDlg.open);
 }
 $io('ioBtn').addEventListener('click', () => ioOpen(!ioDlg.open));
 $io('ioBtn').setAttribute('aria-controls', 'ioDlg');
-ioDlg.addEventListener('close', () => document.documentElement.classList.remove('io-open'));
+ioDlg.addEventListener('close', () => { document.documentElement.classList.remove('io-open'); if (ioMoved && !ioKeepPanel) toHost({ lp: 'panel', on: false }); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && ioDlg.open) ioOpen(false); });
 ioSelect($io('ioTheme'), Object.entries(THEMES).map(([id, t]) => [id, t.name]), THEMES[prefs.theme] ? prefs.theme : 'classic');
 $io('ioTheme').addEventListener('change', e => { prefs.theme = e.target.value; savePrefs(); applyTheme(prefs.theme); say(`Theme \u00b7 ${theme.name}`); });
@@ -5306,7 +5309,7 @@ function edResetToken(tk) {
 }
 function edRender() {
   const pal = (prefs.edMode || 'palette') === 'palette';
-  document.querySelectorAll('#edMode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.m === (pal ? 'palette' : 'rgb'))));
+  ioDoc.querySelectorAll('#edMode button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.m === (pal ? 'palette' : 'rgb'))));
   $io('edCols').className = `edrow note${pal ? ' pal' : ''}`;
   $io('edCols').innerHTML = pal ? '<span></span><span></span><span>LED</span><span></span>' : '<span></span><span></span><span>hex</span><span>opacity %</span><span></span>';
   $io('ioEdName').textContent = theme.name;
@@ -5438,7 +5441,7 @@ function scrubbable(el) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('mousedown', e => e.preventDefault()); // no text selection while dragging; focus happens on release
 }
-document.querySelectorAll('#edMode button').forEach(b => b.addEventListener('click', () => { prefs.edMode = b.dataset.m; savePrefs(); closePalette(); edRender(); }));
+ioDoc.querySelectorAll('#edMode button').forEach(b => b.addEventListener('click', () => { prefs.edMode = b.dataset.m; savePrefs(); closePalette(); edRender(); }));
 function edOpen(on) {
   $io('ioEd').hidden = !on; $io('ioMain').hidden = on;
   $io('ioEdInfo').hidden = !on; // the info text sits behind the (i) next to \u00d7
@@ -5532,7 +5535,7 @@ $io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStor
    grid settings, which live on the pads (SETTINGS key). KEYTONES tab: keytones filters its own panel. */
 function ioFilter() {
   const q = $io('ioFind').value.trim().toLowerCase();
-  document.querySelectorAll('#ioMain > section').forEach(sec => {
+  ioDoc.querySelectorAll('#ioMain > section').forEach(sec => {
     const head = sec.querySelector('h3'), headHit = !!q && head && head.textContent.toLowerCase().includes(q);
     let any = false;
     [...sec.children].forEach(el => {
@@ -5667,6 +5670,28 @@ function ktUiColor() {
 }
 ktUiColor();
 addEventListener('storage', e => { if (!e.key || /^keytones-ui-(hue|tint)-v1$/.test(e.key)) ktUiColor(); }); // changed in keytones (around LP grid, or its own tab)
+
+/* ---------- inside keytones: the Settings panel moves into keytones' own sidebar ----------
+   (same place, width and full height as keytones' settings; the tabs switch what that sidebar shows). Its
+   styles go along, and the CSS variables it uses are copied from this page (they follow the LP grid theme). */
+function ioSyncVars() {
+  const cs = getComputedStyle(document.documentElement);
+  (ioSyncVars.names ||= []).forEach(v => { const x = cs.getPropertyValue(v).trim(); if (x) ioDlg.style.setProperty(v, x); else ioDlg.style.removeProperty(v); });
+}
+if (KT_HOSTED) try {
+  const P = window.parent;
+  if (P.lpgAcceptSettings) {
+    const rules = [...document.styleSheets].flatMap(sh => { try { return [...sh.cssRules]; } catch (e) { return []; } }).map(r => r.cssText)
+      .filter(t => /#ioDlg|\.io[\s.:\[{>,]|lppal|iofind|io-filtered/.test(t));
+    const css = rules.join('\n'), defined = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+    ioSyncVars.names = [...new Set([...css.matchAll(/var\((--[\w-]+)/g)].map(m => m[1]))].filter(v => !defined.has(v)).concat('--kt-ui-h', '--kt-ui-sat');
+    ioDoc = P.lpgAcceptSettings(ioDlg, css); ioMoved = true;
+    ioDoc.addEventListener('pointerdown', e => { if (palPop && !palPop.contains(e.target) && !e.target.closest('.sw')) closePalette(); }, true);
+    ioDoc.addEventListener('keydown', e => { if (e.key === 'Escape' && palPop) { closePalette(); e.stopPropagation(); } }, true);
+    ioSyncVars();
+    addEventListener('storage', () => ioSyncVars()); // (keytones' UI tint)
+  }
+} catch (e) { logError('Settings panel could not move into keytones: ' + e.message, e.stack); }
 </script>
 
 </body>
