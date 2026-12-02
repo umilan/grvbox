@@ -615,6 +615,7 @@ function lpNearest(el) {
   return best;
 }
 function lpColor(el) {
+  if (el._learnLed !== undefined) return el._learnLed; // MIDI learn: rainbow / confirmation flash
   const cl = el.classList, root = document.documentElement.classList;
   if (theme.match) return (cl.contains('gap') || cl.contains('off') || (cl.contains('spare') && labelOf(el).trim().length <= 1)) ? 0 : lpNearest(el);
   if (cl.contains('pad')) {

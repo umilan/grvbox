@@ -60,6 +60,18 @@ const ok = (name, cond, info = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  
   ok('engine \u2192 screen hooks: a note flashes its track button', await p.evaluate(async () => { audio(); prefs.flash = true; const v = voice(1, 60, AC.currentTime); await new Promise(r => setTimeout(r, 30)); const hit = trackButtons[1].classList.contains('hit'); v.stop(AC.currentTime); return hit; }));
   ok('engine \u2192 screen hooks: volume automation redraws MIX', await p.evaluate(() => { activeMode = 4; page2 = false; closeOverlays(true); render(); const before = labelOf(pads[1][1]); applyAuto(1, { k: 'vol', v: 0 }); const lit = pads.slice(1, 6).filter(row => row[1].classList.contains('sel')).length; applyAuto(1, { k: 'vol', v: 3 }); return lit === 0 || lit === 1; }));
   ok('MIX again shows level meters', await p.evaluate(() => { closeOverlays(true); activeMode = 4; page2 = true; meterLvl.fill(0); meterLvl[2] = 8; render(); const lit = pads.map(row => row[2].className).filter(c => /meter(lo|mid|hi)/.test(c)).length; page2 = false; render(); return lit >= 7 && PAGE_NAMES[4][1] === 'Meters'; }));
+  ok('MIDI learn: hold SETTINGS, touch a fader, move a knob \u2192 linked; UNDO forgets it', await p.evaluate(async () => {
+    prefs.midiMap = []; closeOverlays(true); activeMode = 4; page2 = false; render();
+    const ev = t => fnKeys.SET2.dispatchEvent(new PointerEvent(t, { bubbles: true }));
+    ev('pointerdown'); await new Promise(r => setTimeout(r, 700)); ev('pointerup');
+    const rainbow = !!learn && fnKeys.SET2.classList.contains('learning') && !appSettings;
+    pads[3][2].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); padUp(3, 2);
+    onMidi('in1', [0xb0, 21, 127], 'TestCtl');
+    const linked = !learn && prefs.midiMap.length === 1;
+    onMidi('in1', [0xb0, 21, 0], 'TestCtl'); const low = S.tracks[2].vol;
+    undo(); undo(); // (the volume change, then the link)
+    return rainbow && linked && low === 0 && prefs.midiMap.length === 0;
+  }));
   ok('theme editor lists every colour', await p.evaluate(() => { ioOpen(true); edOpen(true); edRender(); const n = document.querySelectorAll('#ioEdList .edrow').length; edOpen(false); ioOpen(false); return n === TOKENS.length; }));
   ok('theme export is valid JSON', await p.evaluate(() => { try { return !!JSON.parse(themeText()).tokens.idle; } catch (e) { return false; } }));
   ok('old project data is upgraded (volume scale, time sliders)', await p.evaluate(() => { const fx = FX.findIndex(f => f.n === 'CHORUS'); const old = JSON.parse(JSON.stringify(projectState())); old.v = 2; old.tracks[0].fxP[fx] = [4, 2, 3]; applyProject(old); return S.tracks[0].fxP[fx][1] === 5; }));

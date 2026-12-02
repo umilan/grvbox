@@ -245,6 +245,7 @@ function onMidi(id, data, port = '') {
     ioLpDiag();
     return;
   }
+  if (midiLearnIn(port, data)) return; // MIDI learn: listening, or a learned control
   if (cmd === 0x90 && vel > 0) { pressVel = vel / 127; midiNoteOn(id, n); pressVel = 1; }
   else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) midiNoteOff(id, n);
 }

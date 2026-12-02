@@ -14,3 +14,7 @@ recording, projects, themes, layouts, keytones, architecture, testing, versionin
 ## [2026-12-02] ingest | Settings filter (v3.15)
 settings.md: the filter box at the top of both Settings panels (LP grid's also lists matching grid settings
 on the pads; it filters keytones' panel too). keytones.md: `lp: filter` / `kt: filter` messages.
+
+## [2026-12-02] ingest | MIDI learn (v3.16)
+New page midi-learn.md; gestures.md (hold SETTINGS), settings.md (MIDI learn row), architecture.md (undo
+snapshots include prefs.midiMap); index.md lists the new page.

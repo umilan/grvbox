@@ -17,6 +17,7 @@ updated: v3.15
 | [Projects](projects.md) | Project slots, built-in projects, saving, names, template, storage. |
 | [Themes](themes.md) | Theme colours, the editor, LED colours, sections, export. |
 | [Layouts](layouts.md) | Controller layouts (PRO, Mini), LAYOUTS + geo(), adding a controller. |
+| [MIDI learn](midi-learn.md) | Linking knobs, faders and keys of your MIDI devices to pads, buttons and faders. |
 | [Keytones](keytones.md) | Note detection: the host page, messages between the two apps, algorithms. |
 | [Architecture](architecture.md) | Source parts, engine vs screen (UI hooks), clock, saved-data upgrades. |
 | [Testing](testing.md) | The three test scripts and what they cover. |

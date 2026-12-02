@@ -27,7 +27,7 @@ function ioLat() {
 }
 $io('ioRecOff').addEventListener('input', e => { prefs.recOffset = +e.target.value; savePrefs(); ioLat(); });
 function ioRefresh() {
-  ioLat(); ioDiag();
+  ioLat(); ioDiag(); ioLearn();
   if (!ioDlg.open) return;
   const st = { idle: 'MIDI is off.', asking: 'Waiting for permission\u2026', ok: 'MIDI is on.', unavailable: 'MIDI isn\u2019t available here (try Chrome or Edge, or the GitHub Pages version).' }[midiStatus];
   $io('ioMidiState').textContent = st;
@@ -483,3 +483,111 @@ function ioFilter() {
 }
 $io('ioFind').addEventListener('input', ioFilter);
 ioDlg.addEventListener('close', () => { if ($io('ioFind').value) { $io('ioFind').value = ''; ioFilter(); } });
+
+/* ---------- MIDI LEARN ----------
+   Hold SETTINGS = listen (it cycles the rainbow at twice the tap-tempo rate). Touch the pad, button or fader to
+   control (it cycles too), then move a knob / press a key on your MIDI device: the two are linked, both flash and
+   listening stops. Hold SETTINGS again = stop without linking. Each link is one UNDO step. Links are stored in
+   prefs.midiMap as { port, type: 'cc' | 'note', ch, num, target }; a pad target remembers its page, and a fader
+   column takes a knob's value (0–127) as its height. */
+const RAINBOW = [[0, 5], [30, 9], [55, 13], [90, 17], [125, 21], [165, 33], [200, 37], [235, 45], [270, 49], [305, 53]]; // hue, LED
+let learn = null, learnStep = 0, learnT = null, lastTweak = null, learnHoldT = null;
+const learnEls = () => { const out = [fnKeys.SET2]; const t = learn && learn.target; if (t) { const e = targetEl(t); if (e) out.push(e); } return out.filter(Boolean); };
+function targetEl(t) {
+  if (t.kind === 'btn') return document.getElementById(t.id);
+  return t.mode === activeMode && t.p2 === page2 && !!t.xy === !!xyPad && !onOverlay() ? pads[t.r][t.c] : null; // a pad, when its page shows
+}
+function paintLearn(els, css, led) {
+  document.querySelectorAll('.grid .btn.learning').forEach(e => { if (!els.includes(e)) { e.classList.remove('learning'); delete e._learnLed; lpPaintEl(e); } });
+  els.forEach(e => { if (css) { e.classList.add('learning'); e.style.setProperty('--learn-bg', css); e._learnLed = led; } else { e.classList.remove('learning'); delete e._learnLed; } lpPaintEl(e); });
+}
+function learnTick() {
+  if (!learn) return;
+  const [h, led] = RAINBOW[learnStep++ % RAINBOW.length];
+  paintLearn(learnEls(), `hsl(${h} 90% 55%)`, led);
+  learnT = setTimeout(learnTick, 60000 / S.bpm / 2); // twice the tap-tempo rate
+}
+function startLearn() {
+  learn = { target: lastTweak }; learnStep = 0; clearTimeout(learnT); learnTick();
+  say(lastTweak ? `MIDI learn · ${targetName(lastTweak)} · move a control on your MIDI device (or touch another target)` : 'MIDI learn · touch a pad, button or fader, then move a control on your MIDI device');
+}
+function stopLearn(confirmed) {
+  const els = learnEls(); learn = null; clearTimeout(learnT);
+  if (!confirmed) { paintLearn([], null); return say('MIDI learn off'); }
+  let k = 0; // confirmation: a quick white flash
+  const flash = () => { if (learn) return; paintLearn(k % 2 ? [] : els, k % 2 ? null : '#ffffff', 3); if (++k <= 7) learnT = setTimeout(flash, 110); else paintLearn([], null); };
+  flash();
+}
+function targetName(t) {
+  if (t.kind === 'btn') { const e = document.getElementById(t.id); return e ? labelOf(e).replace(/\n/g, ' ').trim() || t.id : t.id; }
+  return `${MODES[t.mode]}${t.p2 ? ' p2' : ''}${t.xy ? ' XY' : ''} pad ${t.r + 1}/${t.c + 1}${t.fader ? ' (fader)' : ''}`;
+}
+// the last thing you touched (screen or Launchpad) is the learn target; a pad in a column of fader cells is a fader
+grid.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('.btn');
+  if (!b || b === fnKeys.SET2 || b === fnKeys.SET) return;
+  let t = null;
+  if (b.classList.contains('pad')) {
+    if (onOverlay()) return; // (settings / projects / MIDI pages aren't learnable)
+    const r = pads.findIndex(row => row.includes(b)), c = pads[r].indexOf(b);
+    const fadeCell = rr => ['sel', 'white'].includes(padDesc(rr, c).tone);
+    let top = r, bottom = r;
+    if (fadeCell(r)) { while (top > LY().topRow && fadeCell(top - 1)) top--; while (bottom < 7 && fadeCell(bottom + 1)) bottom++; }
+    t = { kind: 'pad', mode: activeMode, p2: page2, xy: !!xyPad, r, c, fader: bottom - top >= 2 ? { top, bottom } : null };
+  } else if (b.id) t = { kind: 'btn', id: b.id };
+  if (!t) return;
+  lastTweak = t;
+  if (learn) { learn.target = t; say(`MIDI learn · ${targetName(t)} · now move a control on your MIDI device`); }
+}, true);
+// hold SETTINGS (600 ms) = learn on / off; its tap still opens SETTINGS
+(() => {
+  const b = fnKeys.SET2; if (!b) return;
+  b.addEventListener('pointerdown', () => {
+    clearTimeout(learnHoldT);
+    learnHoldT = setTimeout(() => { learnHoldT = null; if (appSettings) { closeOverlays(); render(); } learn ? stopLearn(false) : startLearn(); }, 600);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, () => { clearTimeout(learnHoldT); learnHoldT = null; }));
+})();
+// MIDI from your devices (not the Launchpad): learn it, or play what it was linked to. true = handled
+function midiLearnIn(port, data) {
+  const cmd = data[0] & 0xf0, ch = data[0] & 15, num = data[1], val = data[2];
+  const type = cmd === 0xb0 ? 'cc' : cmd === 0x90 || cmd === 0x80 ? 'note' : null;
+  if (!type) return false;
+  const on = cmd === 0x90 ? val > 0 : cmd === 0xb0 ? val >= 64 : false;
+  if (learn) {
+    if (cmd === 0x80 || (cmd === 0x90 && val === 0)) return true; // (a key's release while learning: ignored)
+    if (!learn.target) { say('MIDI learn · first touch the pad, button or fader to control'); return true; }
+    commit(); // UNDO forgets this link again
+    const map = (prefs.midiMap || []).filter(m => !(m.port === port && m.type === type && m.ch === ch && m.num === num));
+    map.push({ port, type, ch, num, target: learn.target }); prefs.midiMap = map; savePrefs(); ioLearn();
+    say(`Learned · ${type === 'cc' ? 'CC' : 'note'} ${num} (ch ${ch + 1}) → ${targetName(learn.target)}`);
+    stopLearn(true); return true;
+  }
+  const m = (prefs.midiMap || []).find(x => x.type === type && x.ch === ch && x.num === num && (x.port === port || !x.port));
+  if (!m) return false;
+  audio();
+  const t = m.target;
+  if (t.kind === 'btn') {
+    const e = document.getElementById(t.id); if (!e) return true;
+    if (on === !!m._down && !(type === 'cc' && t.fader)) return true; // (a knob sweeping above / below the middle: one press)
+    m._down = on;
+    const o = { bubbles: true, pointerId: 2000 + num, isPrimary: false };
+    if (on) e.dispatchEvent(new PointerEvent('pointerdown', o)); else { e.dispatchEvent(new PointerEvent('pointerup', o)); e.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+    return true;
+  }
+  // a pad: pressed on its own page (the page on show stays as it is)
+  const keep = { activeMode, page2, xyPad, settings, appSettings, projPage, midiPage };
+  activeMode = t.mode; page2 = t.p2; xyPad = t.xy; settings = appSettings = projPage = midiPage = false;
+  try {
+    if (type === 'cc' && t.fader) { const r = Math.round(t.fader.bottom - val / 127 * (t.fader.bottom - t.fader.top)); padDown(r, t.c); padUp(r, t.c); }
+    else if (on !== !!m._down) { m._down = on; on ? padDown(t.r, t.c) : padUp(t.r, t.c); }
+  } finally { ({ activeMode, page2, xyPad, settings, appSettings, projPage, midiPage } = keep); render(); }
+  return true;
+}
+function ioLearn() {
+  const n = (prefs.midiMap || []).length;
+  $io('ioLearnNote').textContent = n ? `${n} learned control${n > 1 ? 's' : ''}: ${prefs.midiMap.slice(-4).map(m => `${m.type === 'cc' ? 'CC' : 'note'} ${m.num} → ${targetName(m.target)}`).join(' · ')}${n > 4 ? ' …' : ''}` : 'Hold SETTINGS to learn: touch a pad, button or fader, then move a control on your MIDI device.';
+  $io('ioLearnClear').disabled = !n;
+}
+$io('ioLearnClear').addEventListener('click', () => { commit(); prefs.midiMap = []; savePrefs(); ioLearn(); say('MIDI learn · all links forgotten (UNDO brings them back)'); });
+ioLearn();

@@ -147,6 +147,7 @@
   .io .iotabs { display: flex; margin: 12px 0 4px; } .io .iotabs button { flex: 1; }
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
   #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 2px 0 6px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
+  .grid .btn.btn.learning { background: var(--learn-bg) !important; color: #000 !important; box-shadow: none !important; transition: none !important; } /* MIDI learn */
   #ioDlg .io .io-filtered { display: none !important; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
