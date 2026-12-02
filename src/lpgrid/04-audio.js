@@ -28,7 +28,8 @@ function audio() {
     S.tracks.forEach((t, i) => {
       const input = AC.createGain(), output = AC.createGain();
       output.connect(master);
-      bus[i] = { input, output, chain: [] };
+      const meter = AC.createAnalyser(); meter.fftSize = 512; output.connect(meter); // MIX page 2: the track's level (after its fader)
+      bus[i] = { input, output, chain: [], meter };
       buildFx(i);
     });
     applyMix();

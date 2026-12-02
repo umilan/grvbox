@@ -1,5 +1,5 @@
 /* ============================== RENDER ============================== */
-const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'seqhead', 'stepsel', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'allkey', 'armon', 'armoff', 'copied', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
+const TONES = ['selpage', 'tab', 'tabon', 'octkey', 'hilite', 'white', 'light', 'keywhite', 'kit', 'xy', 'step', 'stepon', 'stepout', 'playhead', 'seqhead', 'stepsel', 'clipempty', 'clipoff', 'dark', 'dim', 'alldim', 'allkey', 'armon', 'armoff', 'copied', 'meterlo', 'metermid', 'meterhi', 'muteoff', 'muteon', 'solooff', 'soloon', 'empty', 'emptycur', 'sel', 'hot', 'rec', 'recwait', 'queued', 'gap', 'off'];
 function renderPads() {
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const b = pads[r][c], d = padDesc(r, c);
@@ -93,7 +93,7 @@ function syncFnKeys() {
   fnKeys.LOAD.setAttribute('aria-pressed', String(projPage === 'load'));
   fnKeys.TAP.querySelector('.small').textContent = `${S.bpm} BPM`;
 }
-const PAGE_NAMES = [['Pick effect', 'Effect settings'], ['Pick sound', 'Edit sound'], ['Clips', 'Step edit'], ['Keys', 'Fret'], ['Faders', 'Faders']];
+const PAGE_NAMES = [['Pick effect', 'Effect settings'], ['Pick sound', 'Edit sound'], ['Clips', 'Step edit'], ['Keys', 'Fret'], ['Faders', 'Meters']];
 function renderScreen() {
   const tr = S.tracks[curTrack];
   const snd = soundFor(tr, tr.kitSel);
@@ -384,7 +384,7 @@ function lpTest() {
 const SHARED_ROLES = { // same meaning in every theme, as on Novation hardware: red = recording, yellow = mute, blue = solo
   rec: ['#e8221b', 5], recDim: ['#4a0f0d', 6], queued: ['#f6b3d1', 56], queuedDim: [null, 59],
   mute: ['#f7ecb5', 15], muteOn: ['#f2c200', 13], solo: ['#b9d4f5', 47], soloOn: ['#1f6fe5', 45],
-  success: ['#2fbf4f', 21], arm: ['#f4b9b5', 6], copied: ['#ffe14a', 13], detected: ['#e8221b', 5], allDim: ['#34466e', 46], allKey: ['#34466e', 46], press: ['#f9e58d', 13],
+  success: ['#2fbf4f', 21], arm: ['#f4b9b5', 6], copied: ['#ffe14a', 13], detected: ['#e8221b', 5], meterLo: ['#2fbf4f', 21], meterMid: ['#f2c200', 13], meterHi: ['#e8221b', 5], allDim: ['#34466e', 46], allKey: ['#34466e', 46], press: ['#f9e58d', 13],
   noteOwn: [null, 52], noteOther: [null, 41],
 };
 // Every theme uses the same brightness ladder so states read the same on the hardware:
@@ -599,7 +599,7 @@ function actColors() {
 const ROLE_FALLBACK = { seqHead: 'playhead', stepSel: 'sel', tab: 'keyD', tabOn: 'sel', keyW: 'keyL', kit: 'keyL', xy: 'pad', step: 'pad', stepon: 'keyD', playhead: 'sel', warning: 'rec', clipempty: 'empty', clipoff: 'keyD' }; // stepout has none: off // roles a theme may leave out
 const led = role => { for (let r = role, k = 0; r && k < 4; r = ROLE_FALLBACK[r], k++) { const v = theme[r] || SHARED_ROLES[r]; if (v && v[1] !== undefined) return v[1]; } return 0; };
 const ledFaint = i => i <= 0 ? 0 : i <= 3 ? 1 : i - ((i - 4) % 4) + 3; // the same hue's faint step
-const PAD_ROLE = { selpage: 'bright', tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', seqhead: 'seqHead', stepsel: 'stepSel', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied',
+const PAD_ROLE = { selpage: 'bright', tab: 'tab', tabon: 'tabOn', hilite: 'press', light: 'keyL', keywhite: 'keyW', kit: 'kit', xy: 'xy', stepon: 'stepon', stepout: 'stepout', step: 'step', playhead: 'playhead', seqhead: 'seqHead', stepsel: 'stepSel', clipempty: 'clipempty', clipoff: 'clipoff', dark: 'keyD', muteoff: 'mute', muteon: 'muteOn', solooff: 'solo', soloon: 'soloOn', copied: 'copied', meterlo: 'meterLo', metermid: 'meterMid', meterhi: 'meterHi',
   armon: 'rec', armoff: 'arm', alldim: 'allDim', allkey: 'allKey', dim: 'dim', empty: 'empty', emptycur: 'emptyCur', sel: 'sel', hot: 'hot', rec: 'rec' };
 // the LED colour of one on-screen button, from what it means (not from its pixels)
 // Original theme: nearest Launchpad palette colour to the button's screen colour
@@ -766,3 +766,34 @@ Object.assign(UI, {
   },
   message(text) { say(text); },
 });
+
+/* ---------- MIX page 2: live level meters, one column per track ----------
+   Each track's level after its fader (peak, in dB): 8 pads = -48 … 0 dB, green / yellow / red from the bottom,
+   with a peak-hold pad for 1.2 s. Redrawn about 30 times a second while the page shows (the Launchpad follows). */
+const meterLvl = new Array(8).fill(0), meterPeak = new Array(8).fill(0), meterPeakT = new Array(8).fill(0);
+let meterBuf = null, meterLastT = 0;
+function meterFrame(now) {
+  requestAnimationFrame(meterFrame);
+  if (!(activeMode === 4 && page2 && !onOverlay()) || now - meterLastT < 33) return;
+  const dt = meterLastT ? Math.min(.2, (now - meterLastT) / 1000) : 0; meterLastT = now;
+  for (let i = 0; i < 8; i++) {
+    let pk = 0;
+    const m = AC && bus[i] && bus[i].meter;
+    if (m) { meterBuf ||= new Float32Array(m.fftSize); m.getFloatTimeDomainData(meterBuf); for (let k = 0; k < meterBuf.length; k++) { const v = Math.abs(meterBuf[k]); if (v > pk) pk = v; } }
+    const db = pk > 0 ? 20 * Math.log10(pk) : -99, lv = Math.max(0, Math.min(8, (db + 48) / 6)); // 0 = silent, 8 = 0 dB
+    meterLvl[i] = lv >= meterLvl[i] ? lv : Math.max(lv, meterLvl[i] - 20 / 6 * dt); // falls 20 dB a second
+    if (lv >= meterPeak[i] || now - meterPeakT[i] > 1200) { meterPeak[i] = lv; meterPeakT[i] = now; }
+  }
+  renderPads();
+}
+requestAnimationFrame(meterFrame);
+function meterDesc(r, c) {
+  const lv = fadeLvl(r, 7, 7); // 0 = bottom pad
+  if (lv < 0) return { tone: 'off' };
+  const t = S.tracks[c], silent = anySoloed() ? !t.solo : t.mute;
+  const pos = lv + 1; // 1 (bottom, -48 dB) \u2026 8 (top, 0 dB); fadeLvl spreads them over LP MINI's 7 rows too
+  const tone = pos > 7 ? 'meterhi' : pos > 5 ? 'metermid' : 'meterlo';
+  const on = meterLvl[c] >= pos - .5, peak = !on && Math.round(meterPeak[c]) === Math.round(pos) && meterPeak[c] > .5;
+  const label = lv === 0 ? `${c + 1}` : '';
+  return { label, tone: on || peak ? tone : 'empty', faded: silent || peak };
+}

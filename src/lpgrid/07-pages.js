@@ -496,6 +496,7 @@ const PAGES = [
   { // 4: MIX · MIX: column = track; fader on rows 1–6, then MUTE and SOLO
     name: 'MIX',
     desc(r, c, tr) {
+      if (page2) return meterDesc(r, c); // MIX again: live meters
       const t = S.tracks[c];
       if (r === 7) return { label: 'SOLO', tone: t.solo ? 'soloon' : 'solooff' }; // MUTE above, SOLO at the bottom
       if (r === 6) return { label: 'MUTE', tone: t.mute ? 'muteon' : 'muteoff', faded: anySoloed() };
@@ -507,6 +508,7 @@ const PAGES = [
       return { label: r === 5 ? `VOL${dot}\n${Math.round(VOL[0] * 100)}` : `${Math.round(VOL[lv] * 100)}`, tone: lv <= t.vol ? 'sel' : 'white', faded: anySoloed() ? !t.solo : t.mute };
     },
     down(r, c, tr, info, id, d) {
+      if (page2) { selectTrack(c); say(`${labelOf(trackButtons[c]).replace(/\n/g, ' ')} \u00b7 meters (MIX again: faders)`); return; } // meters: a tap picks the track
       const t = S.tracks[c], name = labelOf(trackButtons[c]);
       if (r === 6) { t.mute = !t.mute; say(`${name} ${t.mute ? 'muted' : 'unmuted'}${anySoloed() ? ' · takes effect when solo is off' : ''}`); }
       else if (r === 7) { // SOLO is exclusive; hold one SOLO and tap others to solo several
