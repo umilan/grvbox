@@ -28,3 +28,6 @@ keytones.md: on the host page keytones' settings panel opens / closes without it
 ## [2026-12-02] ingest | one full-height sidebar for both apps' settings (v3.19)
 keytones.md: LP grid's Settings panel moves into keytones' sidebar on the host page (lpgAcceptSettings, ioDoc,
 class lpg, panel / closeLpSettings messages).
+
+## [2026-12-02] ingest | one version in the UI (v3.20)
+versioning-and-deploy.md: keytones' top bar shows LP grid's version on the host page; the grid corner hides its copy.

@@ -6424,7 +6424,10 @@ build();
   window.addEventListener('message', e => {
     if (e.source !== fr.contentWindow) return;
     const d = e.data || {};
-    if (d.lp === 'ready') { lastNotes = ''; lpReady = true; errQ.splice(0).forEach(toLp); toLp({ kt: 'algoNow', id: pitchAlgo }); }
+    if (d.lp === 'ready') { // one version in the UI: the app's (LP grid's); keytones' own is in the tooltip
+      const v = document.getElementById('app-version');
+      if (v && d.ver) { if (!v.dataset.kt) v.dataset.kt = v.textContent; v.textContent = d.ver; v.title = `LP grid ${d.ver} · keytones ${v.dataset.kt}`; }
+      lastNotes = ''; lpReady = true; errQ.splice(0).forEach(toLp); toLp({ kt: 'algoNow', id: pitchAlgo }); }
     else if (d.lp === 'algo') {             // picked in LP grid's grid settings
       setPitchAlgo(d.id); algoSeen = d.id;
       if (d.id !== 'off' && mode !== 'outside') setMode('outside');

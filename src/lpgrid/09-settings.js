@@ -152,6 +152,7 @@ window.addEventListener('message', e => {
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
   else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
 });
+if (KT_HOSTED) ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; }); // (keytones' top bar shows the version)
 if (!KT_HOSTED) ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.cursor = 'pointer'; e.title = 'Keytones (note detection)'; e.addEventListener('click', () => ktToggle()); } });
 ktSync();
 toHost({ lp: 'ready', ver: APP_VERSION });
