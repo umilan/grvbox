@@ -10,7 +10,7 @@ function say(t) {
 const isMini = () => prefs.layout === 'mini';
 // STOP ROW off (grid settings, the default): the 4 slot rows sit right above the scenes (rows 2–5; the top row is empty)
 const clipRow = r => !page2 && !prefs.stopRow ? (r === 0 ? -1 : r <= 4 ? r - 1 : r)
-  : isMini() && !page2 && !miniView.up ? (r <= 3 ? r - 1 : r) : r;
+  : !page2 && PAGES[2].geo().slotShift ? (r <= 3 ? r - PAGES[2].geo().slotShift : r) : r;
 // LP MINI has 7 tracks: track 8 is hidden and silent
 const trackOff = i => false; // (LP MINI had 7 tracks before v2.29)
 // SND little keyboard's ALL button: where the high C was; LP MINI hides that column, so it sits in the gap above the low C
@@ -26,9 +26,9 @@ function curSndTab() {
   return t < 0 ? 1 : t;
 }
 function sndSlot(r, c) {
-  const mini = isMini(), tr = S.tracks[curTrack], tabRow = mini ? 1 : 0, cols = 8;
+  const g = PAGES[1].geo(), tr = S.tracks[curTrack], tabRow = g.tabRow, cols = 8;
   if (r === tabRow) return { kind: 'tab', t: c };
-  const r0 = tabRow + 1, last = mini && isLoopTrack(tr) ? 4 : 5;
+  const r0 = tabRow + 1, last = g.lastSlotRow(tr);
   if (r < r0 || r > last || c >= cols) return null;
   const t = curSndTab(), k = (r - r0) * cols + c;
   if (t === 0) return k < KITS.length ? { kind: 'kit', k } : { kind: 'none' };
@@ -42,7 +42,7 @@ const oneNoteOn = tr => !!(tr.split && tr.seqOne);
 const sameNote = (tr, n) => ((n % 12) + 12) % 12 === ((tr.last % 12) + 12) % 12;
 // LP MINI (no arrow buttons): the empty spots above the low and high C of a keyboard change the octave (\u2193 / \u2191)
 function octKey(r, c) {
-  if (!isMini() || r !== 6 || (c !== 0 && c !== 7) || onOverlay() || xyPad) return 0;
+  if (!PAGES[3].geo().octKeys || r !== 6 || (c !== 0 && c !== 7) || onOverlay() || xyPad) return 0;
   const tr = S.tracks[curTrack];
   let kb = false;
   if (activeMode === 3) kb = !page2;                                   // KEYS (piano or the kit layout)
@@ -130,7 +130,7 @@ const drumPadNote = k => { const tr = S.tracks[curTrack]; return isLoopTrack(tr)
 const kitBase = () => 12 * (S.oct + 2);
 // sections with an empty row between them: REPEAT (top) \u00b7 drum pads in the middle, LATCH / FULL VEL on the right
 // \u00b7 keyboard. LP MINI (7\u00d77 visible): REPEAT on row 2 and everything shifted to its columns.
-const KIT = () => isMini() ? { rpt: 1, d0: 2, side: 7 } : { rpt: 0, d0: 2, side: 7 }; // drum rows 3\u20135, keyboard 7\u20138
+const KIT = () => PAGES[3].geo().kit; // drum rows 3\u20135, keyboard 7\u20138 (see the KEYS page's geo)
 function kitKeysNote(r, c) {
   const K = KIT();
   if (r === 6) return c in BLACK ? kitBase() + BLACK[c] : null;
@@ -150,18 +150,18 @@ const keysTranspose = () => (activeMode === 3 && !onOverlay() ? S.transpose : 0)
 // Vertical faders: the bottom pad = 0, the top pad = the highest level. LP MINI hides the top pad row, so its faders
 // spread the same range over the pads it shows (both ends stay reachable, e.g. DECAY's HOLD). -1 = not a fader pad.
 function fadeLvl(r, bottom = 7, max = 7, topRow = 0) {
-  const top = Math.max(topRow, isMini() ? 1 : 0);
+  const top = Math.max(topRow, LY().topRow);
   if (r < top || r > bottom) return -1;
   return Math.round((bottom - r) * max / (bottom - top));
 }
 // the pad row that shows a value (for markers such as the XY point)
 function fadeRow(v, bottom = 7, max = 7) {
   let best = bottom, bd = Infinity;
-  for (let r = isMini() ? 1 : 0; r <= bottom; r++) { const d = Math.abs(fadeLvl(r, bottom, max) - v); if (d < bd) { bd = d; best = r; } }
+  for (let r = LY().topRow; r <= bottom; r++) { const d = Math.abs(fadeLvl(r, bottom, max) - v); if (d < bd) { bd = d; best = r; } }
   return best;
 }
 // click sounds: a column on the right (LP MINI: two columns of four, rows 5\u20138)
-const clickIdx = (r, c) => isMini() ? (c === 6 && r >= 4 ? r - 4 : c === 7 && r >= 4 ? r : -1) : c === 7 ? r : -1;
+const clickIdx = (r, c) => LY().rows < 8 ? (c === 6 && r >= 4 ? r - 4 : c === 7 && r >= 4 ? r : -1) : c === 7 ? r : -1;
 // Click settings: sliders VEL and SWING (8 levels) on the left, click sounds as a column on the right
 function settingsDesc(r, c) {
   const ci = clickIdx(r, c);
@@ -183,7 +183,7 @@ const fxAt = r => FX_ORDER[7 - r];
 // SETTINGS page: one toggle pad per setting, in reading order (white = on)
 const TPL_KEY = 'lpgrid-template';
 function projectTemplate() { try { const t = localStorage.getItem(TPL_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
-const prefAt = (r, c) => PREFS[(isMini() ? r - 1 : r === 5 ? 6 : r === 6 ? 5 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden); PRO: the detection row sits next to the bottom too
+const prefAt = (r, c) => PREFS[(LY().topRow ? r - LY().topRow : r === 5 ? 6 : r === 6 ? 5 : r) * 8 + c]; // LP MINI: one row down (its top pad row is hidden); PRO: the detection row sits next to the bottom too
 function prefsDesc(r, c) {
   const p = prefAt(r, c);
   if (!p) return { tone: 'off' };
@@ -588,7 +588,7 @@ const sliceNote = k => 48 + 12 * Math.floor(k / 7) + WHITE7[k % 7]; // slice k =
 const sliceOf = (n, N = 8) => ((Math.floor(n / 12) * 7 + WHITE_IDX[((n % 12) + 12) % 12] - 28) % N + N) % N;
 // SND page: the 8 slice pads sit in a 2×4 block on the right of the bottom two rows
 // LP MINI: one row higher (rows 6\u20137), so all 8 stay visible with VIEW \u2191 on or off
-const sliceRow0 = () => isMini() ? 5 : 6;
+const sliceRow0 = () => PAGES[1].geo().sliceRow;
 const isChopPad = (r, c) => r === sliceRow0() && c === 0;
 // 2 rows \u00d7 6 pads, right of CHOP, 6 per row in reading order (slices 1\u20136, 7\u201312)
 const slicePad = (r, c) => { const c0 = 2, r0 = sliceRow0(); return r >= r0 && r < r0 + 2 && c >= c0 && c < c0 + 6 ? (r - r0) * 6 + c - c0 : null; };
@@ -763,12 +763,11 @@ async function deleteProject(slot) {
 let projBank = 0;
 // projects page grid: LP PRO = 8 per row (64 a page); LP MINI = 7 per row in its visible 7\u00d77 (49 a page), so
 // nothing is hidden and slot 1 is always top-left. Returns -1 for a pad outside the visible area.
-const projPerPage = () => isMini() ? 56 : 64;
+const projPerPage = () => LY().rows * 8;
 const projPages = () => Math.ceil(PROJ_SLOTS / projPerPage());
 function projSlotAt(r, c) {
-  if (!isMini()) return projBank * 64 + r * 8 + c;
-  const vr = r - (miniView.up ? 0 : 1);
-  return vr < 0 || vr > 6 ? -1 : projBank * 56 + vr * 8 + c;
+  const vr = r - padTop(); // (slot 1 is always top-left of what's on show)
+  return vr < 0 || vr >= LY().rows ? -1 : projBank * projPerPage() + vr * 8 + c;
 }
 let projTarget = -1; // an empty slot you tapped: SAVE saves there
 // project names: a saved project keeps its name in its record (so it travels with your account);
@@ -874,7 +873,7 @@ function xyDesc(r, c) {
   const yv = tr.fxP[xy.y.fx][xy.y.i], col = tr.fxP[xy.x.fx][xy.x.i], row = fadeRow(yv);
   // axis names on the edges: X along the bottom-right corner, Y at the top-left corner
   const axis = r === 7 && c === 7 ? `${xyName(xy.x)} →\nX ${FX[xy.x.fx].n}`
-             : r === (isMini() ? 1 : 0) && c === 0 ? `↑ ${xyName(xy.y)}\nY ${FX[xy.y.fx].n}` : '';
+             : r === LY().topRow && c === 0 ? `↑ ${xyName(xy.y)}\nY ${FX[xy.y.fx].n}` : '';
   // the point = white; its row and column (target axes) use the kaoss-pad button colour
   const tone = r === row && c === col ? 'sel' : (r === row || c === col ? 'xy' : 'empty');
   const value = r === row && c === col ? `${col + 1}·${yv + 1}` : '';

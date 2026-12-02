@@ -38,7 +38,7 @@ function instName(tr) {
 // SETTINGS is part of the section group: while it's open no section is lit
 function openSettings() { closeOverlays(); appSettings = true; releaseAll(); render(); }
 function openProjects(mode) {
-  if (projPage === mode && isMini()) { // LP MINI: PROJECTS again = next page of project slots
+  if (projPage === mode && !LY().arrows) { // no arrow keys (LP MINI): PROJECTS again = next page of project slots
     projBank = (projBank + 1) % projPages(); render();
     const n = projPerPage();
     return say(`Projects ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)} \u00b7 PROJECTS again for the next page`);
@@ -729,11 +729,9 @@ function clipPadFor(ti) {
   if (activeMode !== 2 || onOverlay()) return null;
   const tr = S.tracks[ti], slot = tr.active;
   if (slot < 0 || tr.stopped || !tr.clips[slot]) return null;
-  let r = slot;
-  if (isMini() && !page2 && !miniView.up) r = slot + 1;                 // LP MINI shifts the slots down a row
-  if (page2 && r >= 2) return null; // step edit shows only the preview rows
-  if (r > 3 || (isMini() && r < 1)) return null;
-  return pads[r] && pads[r][ti];
+  // the pad row that shows this slot (CLIPS: wherever clipRow puts it; step edit: the two preview rows)
+  for (let r = LY().topRow; r < (page2 ? 2 : 8); r++) if (clipRow(r) === slot) return pads[r] && pads[r][ti];
+  return null;
 }
 // KEYS page: pulse the pads of each note that sounds — the selected track in pink, other tracks in blue
 function flashNote(ti, note, t) {

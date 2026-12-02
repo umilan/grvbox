@@ -1,3 +1,14 @@
+/* ---------- CONTROLLER LAYOUTS: what the pages need to know about the grid they draw on ----------
+   topRow: the first pad row on show (LP MINI hides row 0) \u00b7 rows: pad rows on show \u00b7 arrows: has \u2191\u2193\u2190\u2192 buttons
+   (without them, octave keys sit beside the keyboards and PROJECTS pages through its slots).
+   Where each physical button sits (placeOf, hwId) is in 08-render.js. A new controller (e.g. Launchpad X) = a new
+   entry here + its placement there; the pages adapt through geo(). */
+const LAYOUTS = {
+  pro:  { name: 'LP PRO',  topRow: 0, rows: 8, arrows: true },
+  mini: { name: 'LP MINI', topRow: 1, rows: 7, arrows: false },
+};
+const LY = () => LAYOUTS[prefs.layout] || LAYOUTS.pro;
+const padTop = () => (LY().topRow && !miniView.up ? LY().topRow : 0); // first pad row on show right now (VIEW \u2191 shows row 0)
 // a selected / edited pad blinks: something that is on (active colour) pulses up to the pressed colour (75 % \u2194 100 %),
 // something off blinks between its colour and the active colour
 const ON_TONES = new Set(['sel', 'stepon', 'light', 'playhead', 'hot']);
@@ -146,6 +157,9 @@ const PAGES = [
   },
   { // 1: SND · INST/SND
     name: 'SND',
+    // tabs on the top row on show; CHOP / slices one row higher where the top row is hidden (all 8 stay visible);
+    // a loop track's slot rows end a row earlier there (the slices need the room)
+    geo: () => { const t = LY().topRow; return { tabRow: t, faderTop: t, sliceRow: 6 - t, lastSlotRow: tr => isLoopTrack(tr) ? 5 - t : 5 }; },
     desc(r, c, tr) {
       if (!page2) {
         const sl = sndSlot(r, c);
@@ -184,7 +198,7 @@ const PAGES = [
         const own = tr.kit[pc];
         return { label: own ? PRESETS[own.preset].n : NAMES[pc], tone: pc === tr.kitSel ? blinkTone(r === 6 ? 'dark' : 'keywhite') : (r === 6 ? 'dark' : 'keywhite') }; // picked note blinks
       }
-      const L = soundFor(tr, tr.kitSel).L, li = SND_COLS[c], topR = isMini() ? 1 : 0;
+      const L = soundFor(tr, tr.kitSel).L, li = SND_COLS[c], topR = PAGES[1].geo().faderTop;
       if (li === 11 && r === topR) return { label: L[12] ? 'MONO' : 'POLY', tone: L[12] ? 'sel' : 'white' }; // above GLIDE
       const lvl = fadeLvl(r, 7, 7, li === 11 ? topR + 1 : 0);
       if (li === undefined || lvl < 0) return { tone: 'off' };
@@ -279,7 +293,7 @@ const PAGES = [
           info.rec = recordOn(curTrack, 12 * (S.oct + 2) + k); // REC records these too
         }
       } else {
-        const li = SND_COLS[c], topR = isMini() ? 1 : 0;
+        const li = SND_COLS[c], topR = PAGES[1].geo().faderTop;
         if (li === 11 && r === topR) { // MONO / POLY
           commit();
           const snd = tr.split ? (tr.kit[tr.kitSel] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
@@ -300,6 +314,8 @@ const PAGES = [
   },
   { // 2: CLIPS · CLIP/SEQ
     name: 'CLIPS',
+    // with the STOP row on, the slots move up a row where the top row is hidden (slots 1\u20133 stay visible)
+    geo: () => ({ slotShift: padTop() }),
     desc(r, c, tr) {
       if (!page2 || r < 2) { // step edit and loop edit preview clip slots 1–2
         r = clipRow(r);
@@ -449,6 +465,9 @@ const PAGES = [
   },
   { // 3: KEYS · KEY/FRET
     name: 'KEYS',
+    // kit / loop layout: REPEAT on the top row on show, drum pads rows 3\u20135 from column 3, LATCH / FULL VEL on the right;
+    // without arrow keys the gaps beside the keyboard change the octave
+    geo: () => ({ kit: { rpt: LY().topRow, d0: 2, side: 7 }, octKeys: !LY().arrows }),
     desc(r, c, tr) {
       if (kitKeys()) {
         const K = KIT();
