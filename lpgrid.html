@@ -158,7 +158,7 @@
   .io { padding: 16px 18px 20px; }
   .io .iotabs { display: flex; margin: 12px 0 4px; } .io .iotabs button { flex: 1; }
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
-  #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 2px 0 6px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
+  #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 0 0 8px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
   .grid .btn.btn.learning { background: var(--learn-bg) !important; color: #000 !important; box-shadow: none !important; transition: none !important; } /* MIDI learn */
   #ioDlg .io .io-filtered { display: none !important; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
@@ -200,8 +200,11 @@
   #ioDlg .io input[type="range"] { accent-color: var(--kt-accent); }
   #ioDlg .io input:not([type]), #ioDlg .io input[type="number"], #ioDlg .io input[type="text"] { background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; }
   #ioDlg .io hr.eddiv { border-top-color: var(--kt-hair); }
-  #ioDlg .io .iotabs { margin: 6px 0 6px; }
-  #ioDlg .io .iouirow { margin-top: 12px; }
+  #ioDlg .io header { margin-bottom: 20px; } /* spacing as in keytones' panel: 20 px under the header, 16 px under the tabs, 8 px under the filter */
+  #ioDlg .io .iouirow { margin: 0 0 8px; }
+  #ioDlg .io .iotabs { margin: 0 0 16px; }
+  #ioDlg #ioMain > section:first-child { border-top: 0; margin-top: 0; }
+  #ioDlg #ioMain > section:first-child > h3 { margin-top: 15px; }
   .lppal { background: var(--kt-pop); border: 1px solid rgba(255,255,255,.14); border-radius: var(--kt-r); box-shadow: 0 6px 18px rgba(0,0,0,.5); color: var(--kt-text); font: 600 11px/1.3 ui-monospace, monospace; }
   .lppal .cells .colh { color: var(--kt-dim); }
   #ioDlg.over { z-index: 950; } /* opened from the keytones screen: above it */
@@ -502,7 +505,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.20';
+const APP_VERSION = 'v3.21';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],

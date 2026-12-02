@@ -31,3 +31,6 @@ class lpg, panel / closeLpSettings messages).
 
 ## [2026-12-02] ingest | one version in the UI (v3.20)
 versioning-and-deploy.md: keytones' top bar shows LP grid's version on the host page; the grid corner hides its copy.
+
+## [2026-12-02] ingest | Settings spacing matches keytones (v3.21)
+No page change (layout detail): LP grid's panel uses keytones' spacing under the header, tabs and filter; no divider above its first section.
