@@ -158,6 +158,8 @@
   .io { padding: 16px 18px 20px; }
   .io .iotabs { display: flex; margin: 12px 0 4px; } .io .iotabs button { flex: 1; }
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
+  #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 2px 0 6px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
+  #ioDlg .io .io-filtered { display: none !important; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
   #ioDlg, .lppal { --kt-h: 240; --kt-panel: hsl(var(--kt-h) 36.6% 8%); --kt-pop: hsl(var(--kt-h) 15% 15.7%);
@@ -421,6 +423,8 @@
     <header><h2 id="ioTitle">Settings</h2><span class="hdbtns"><button type="button" class="info" id="ioEdInfo" hidden aria-label="About theme colours" aria-expanded="false" title="About theme colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5v.01"/></svg></button><button type="submit" class="x" aria-label="Close">&times;</button></span></header>
     <div class="row iouirow">Screen <div class="hw" id="ioUi" role="radiogroup" aria-label="Screen"><button type="button" role="radio" data-u="lp" aria-checked="true">LP GRID</button><button type="button" role="radio" data-u="kt" aria-checked="false">KEYTONES</button></div></div>
     <div class="hw iotabs" id="ioTabs" role="tablist" aria-label="Settings for"><button type="button" role="tab" data-t="lp" aria-checked="true">LP GRID</button><button type="button" role="tab" data-t="kt" aria-checked="false">KEYTONES</button></div>
+    <input type="search" id="ioFind" class="iofind" placeholder="Filter settings…" aria-label="Filter settings" autocomplete="off">
+    <p class="note" id="ioFindPads" hidden></p>
     <div id="ioKt" hidden></div>
     <div id="ioEd" hidden>
       <div class="edhead"><button type="button" id="ioEdBack" aria-label="Back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button><span id="ioEdName"></span></div>
@@ -493,7 +497,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.14';
+const APP_VERSION = 'v3.15';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -5512,6 +5516,30 @@ $io('ioErrCopy').addEventListener('click', async () => {
   b.textContent = ok ? 'Copied \u2713' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy error log'; }, 1500);
 });
 $io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStorage.removeItem(ERR_KEY); } catch (e) {} ioDiag(); });
+
+/* ---------- Settings filter: the box under the tabs ----------
+   LP GRID tab: hides the rows that don't match (a matching section heading keeps its section) and lists matching
+   grid settings, which live on the pads (SETTINGS key). KEYTONES tab: keytones filters its own panel. */
+function ioFilter() {
+  const q = $io('ioFind').value.trim().toLowerCase();
+  document.querySelectorAll('#ioMain > section').forEach(sec => {
+    const head = sec.querySelector('h3'), headHit = !!q && head && head.textContent.toLowerCase().includes(q);
+    let any = false;
+    [...sec.children].forEach(el => {
+      if (el === head) return;
+      const hit = !q || headHit || el.textContent.toLowerCase().includes(q);
+      el.classList.toggle('io-filtered', !hit); if (hit) any = true;
+    });
+    sec.classList.toggle('io-filtered', !!q && !any);
+  });
+  const pads = q ? [...new Set(PREFS.filter(p => p && `${p.label} ${p.name}`.toLowerCase().includes(q)).map(p => `${p.label.replace(/\n/g, ' ')} (${p.name})`))] : [];
+  $io('ioFindPads').hidden = !pads.length;
+  $io('ioFindPads').textContent = pads.length ? `On the pads (SETTINGS key): ${pads.slice(0, 6).join(' \u00b7 ')}${pads.length > 6 ? ' \u2026' : ''}` : '';
+  if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'filter', q }, '*');
+  if (KT_HOSTED) toHost({ lp: 'filter', q });
+}
+$io('ioFind').addEventListener('input', ioFilter);
+ioDlg.addEventListener('close', () => { if ($io('ioFind').value) { $io('ioFind').value = ''; ioFilter(); } });
 </script>
 
 </body>

@@ -146,6 +146,8 @@
   .io { padding: 16px 18px 20px; }
   .io .iotabs { display: flex; margin: 12px 0 4px; } .io .iotabs button { flex: 1; }
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
+  #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 2px 0 6px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
+  #ioDlg .io .io-filtered { display: none !important; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
   #ioDlg, .lppal { --kt-h: 240; --kt-panel: hsl(var(--kt-h) 36.6% 8%); --kt-pop: hsl(var(--kt-h) 15% 15.7%);

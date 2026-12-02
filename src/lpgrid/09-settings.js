@@ -459,3 +459,27 @@ $io('ioErrCopy').addEventListener('click', async () => {
   b.textContent = ok ? 'Copied \u2713' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy error log'; }, 1500);
 });
 $io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStorage.removeItem(ERR_KEY); } catch (e) {} ioDiag(); });
+
+/* ---------- Settings filter: the box under the tabs ----------
+   LP GRID tab: hides the rows that don't match (a matching section heading keeps its section) and lists matching
+   grid settings, which live on the pads (SETTINGS key). KEYTONES tab: keytones filters its own panel. */
+function ioFilter() {
+  const q = $io('ioFind').value.trim().toLowerCase();
+  document.querySelectorAll('#ioMain > section').forEach(sec => {
+    const head = sec.querySelector('h3'), headHit = !!q && head && head.textContent.toLowerCase().includes(q);
+    let any = false;
+    [...sec.children].forEach(el => {
+      if (el === head) return;
+      const hit = !q || headHit || el.textContent.toLowerCase().includes(q);
+      el.classList.toggle('io-filtered', !hit); if (hit) any = true;
+    });
+    sec.classList.toggle('io-filtered', !!q && !any);
+  });
+  const pads = q ? [...new Set(PREFS.filter(p => p && `${p.label} ${p.name}`.toLowerCase().includes(q)).map(p => `${p.label.replace(/\n/g, ' ')} (${p.name})`))] : [];
+  $io('ioFindPads').hidden = !pads.length;
+  $io('ioFindPads').textContent = pads.length ? `On the pads (SETTINGS key): ${pads.slice(0, 6).join(' \u00b7 ')}${pads.length > 6 ? ' \u2026' : ''}` : '';
+  if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'filter', q }, '*');
+  if (KT_HOSTED) toHost({ lp: 'filter', q });
+}
+$io('ioFind').addEventListener('input', ioFilter);
+ioDlg.addEventListener('close', () => { if ($io('ioFind').value) { $io('ioFind').value = ''; ioFilter(); } });

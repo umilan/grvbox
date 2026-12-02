@@ -1,0 +1,50 @@
+---
+title: Gestures
+summary: Every tap / hold / double-tap / swipe, on screen, on the Launchpad and on the computer keyboard.
+sources: [src/lpgrid/06-ui-build.js, src/lpgrid/07-actions.js, src/lpgrid/07-pages.js, src/lpgrid/09-settings.js]
+updated: v3.15
+---
+
+# Gestures
+
+Round keys act **on press** (key down), except where a hold does something else (then the tap acts on release).
+Holds are 600 ms unless noted. Renaming by double-tap needs RENAME BTNS (grid settings) and never fires from the Launchpad.
+
+## Round keys
+| key | tap | hold / other |
+|---|---|---|
+| PLAY/STOP | start / stop (on press) | keep holding = REC on/off as well |
+| REC | REC on/off (REC WAITS: armed until your first note) | — |
+| section keys | open section; again = its second page | — |
+| PROJECTS (A) | projects page | LP Mini: again = next page of slots |
+| SAVE (B) | arm (blinks), then tap a slot; again = save in place | hold = cancel |
+| DUP / CLEAR | latch on (blinks) until used; tap again = off | hold = on while held; SAVE / DUP / CLEAR cancel each other; any other round key cancels them |
+| UNDO | undo | hold = REDO |
+| CLICK | click on/off | hold = click settings |
+| TAP TEMPO | tap the tempo | hold 0.7 s = round to 5 BPM; 2 s = beat blink off |
+| track 1–8 | select track (TRACK PAGES: KEYS → SND → FX) | TRACK PAGES: hold = other subpage |
+
+## Pads (selected cases)
+| where | gesture | does |
+|---|---|---|
+| CLIPS slot | tap | launch / queue / stop; empty slot = new clip + REC; recording clip = stop at next bar |
+| step | tap | empty: add last note · filled: select · selected: clear |
+| step | hold | clip ends there (up to 64) |
+| step | CLEAR + tap / swipe | clear every note on it (ONE NOTE: only that note) |
+| step | DUP + tap, then tap / swipe | copy, then paste |
+| FX pick | tap / hold | effect on/off / open its settings |
+| PROJECTS slot | double-tap (screen) | rename |
+| PROJECTS slot | CLEAR + tap | delete a save |
+| loop pad (SND) | drop a WAV/MP3 | replace that slot's sound |
+| any | swipe | draws across pads (faders, steps, paste) |
+
+## Computer keyboard
+| keys | does |
+|---|---|
+| A W S E D F T G Y H U J K O L P ; ' | piano (C upwards) on the selected track |
+| Z / X | octave down / up |
+| 1–8 | select track |
+| N , . / M | FX, SND, CLIPS, KEYS, MIX · B = MIDI |
+| ↑ / ↓ | previous / next section (MIDI, MIX, FX, SND, CLIPS, KEYS) |
+| ← / → | previous / next track |
+| Space | PLAY/STOP · `]` CLICK · `\` REC · `§` / `` ` `` TAP TEMPO |

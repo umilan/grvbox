@@ -1,0 +1,44 @@
+---
+title: Settings
+summary: Grid settings (pads) and the Settings panel, with defaults.
+sources: [src/lpgrid/02-state.js (PREFS), src/lpgrid/markup.html, src/lpgrid/09-settings.js]
+updated: v3.15
+---
+
+# Settings
+
+Two places: **grid settings** (SETTINGS key, on the pads — `PREFS`) and the **Settings panel** (⚙, a side
+panel with LP GRID / KEYTONES tabs and a filter box at the top). Both are saved in `lpgrid-prefs`.
+
+## Grid settings (pads)
+| pad | default | does |
+|---|---|---|
+| FLASH 1–8 | on | track buttons flash with their notes |
+| FLASH KEYS | on | notes flash on the KEYS page |
+| OTHER NOTES | on | other tracks' notes on the keys |
+| REC WAITS | on | REC while stopped waits for your first note |
+| CLOCK OUT / CLOCK IN | off | MIDI clock |
+| STOP ROW | off | CLIPS: a STOP pad per track |
+| TRACK PAGES | off | track tap cycles KEYS → SND → FX; hold = other subpage |
+| SMOOTH OFF / LOW / MID / HIGH | MID | XY pad smoothing |
+| SAVE AS TEMPLATE / DEFAULT TEMPLATE | — | new-project template |
+| KEEP SND SETTINGS | off | keep SND sliders when picking another sound |
+| SPLIT VIEWS | off | Launchpad and screen show their own pages |
+| detection row (next to bottom) | OFF | DETECT OFF, M4 YIN, M5 MPM, P1 HPCP, P2 NNLS, P3 CQT, P4 MULTI-F0, P5 ENSEMBLE |
+| RENAME BTNS | off | rename edge buttons by double-tap |
+
+## Filter box
+Under the tabs (and at the top of keytones' panel): type to hide every row that doesn't match; a matching
+section heading keeps its whole section. LP grid's box also lists matching **grid settings** (they live on the
+pads) and filters keytones' panel with the same text.
+
+## Settings panel (LP GRID tab)
+| section | items |
+|---|---|
+| Screen | LP GRID / KEYTONES (only when LP grid runs on its own) |
+| Controller & theme | Layout (AUTO / LP PRO / LP MINI), Colours + Edit ([Themes](themes.md)), other tracks' notes, split views |
+| MIDI | Turn on MIDI, inputs, Launchpad LEDs (send to, brightness, test, Programmer mode), track outputs, clock |
+| Audio | output, input (loop recording), **Record offset** (−50…+150 ms, see [Recording](recording.md)) |
+| Diagnostics | error count, clock in use, **Copy error log**, Clear |
+
+The KEYTONES tab shows keytones' own settings (see [Keytones](keytones.md)).

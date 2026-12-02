@@ -1,5 +1,5 @@
 # builds grvbox/keytones.html from umilan/keytones index.html: the same app, plus an embed bridge for LP grid
-import sys
+import sys, os
 src, dst = sys.argv[1], sys.argv[2]
 s = open(src, encoding='utf-8').read()
 head = """<head>
@@ -18,7 +18,7 @@ if (window.KT_EMBED) { try { Object.defineProperty(navigator, 'requestMIDIAccess
 </style>"""
 assert s.count('<head>') == 1
 s = s.replace('<head>', head, 1)
-bridge = """<script>
+bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kt-filter.js'), encoding='utf-8').read() + "</script>\n" + """<script>
 /* LP grid embed bridge: LP grid picks the algorithm; keytones sends back the notes it detects (MIDI numbers) */
 if (window.KT_EMBED) {
   // back to LP grid: a button at the start of the top bar (before the status dot and the title)
@@ -51,6 +51,7 @@ if (window.KT_EMBED) {
     const d = e.data || {};
     if (e.source !== window.parent) return;
     if (d.kt === 'ver') { back.textContent = '\u2190 LP grid ' + d.v; return; }
+    if (d.kt === 'filter') { if (window.ktFilter) ktFilter(d.q); return; } // LP grid's Settings filter box
     if (d.kt === 'openSettings') { const sb = document.getElementById('settings-btn'), pn = document.getElementById('settings-panel'); if (sb && pn && !pn.classList.contains('open')) sb.click(); return; }
     if (d.kt === 'settingsOnly') { // LP grid's Settings > KEYTONES tab: only the settings panel, filling the frame
       document.documentElement.classList.toggle('kt-settings-only', !!d.on);

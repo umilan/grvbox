@@ -1,0 +1,30 @@
+---
+title: Pages
+summary: The five sections (FX, SND, CLIPS, KEYS, MIX), their second pages and the pages laid over them.
+sources: [src/lpgrid/07-pages.js, src/lpgrid/07-actions.js, src/lpgrid/08-render.js]
+updated: v3.15
+---
+
+# Pages
+
+A section key picks a section; the same key again flips to its **second page** (`page2`). FX opens on its
+second page (`mainPage2`). In code every section is one object in `PAGES` (`src/lpgrid/07-pages.js`) with
+`desc(r, c)` (how a pad looks) and `down(r, c)` (what a press does), plus `geo()` for layout-dependent rows.
+
+| section | first page | second page (key again) |
+|---|---|---|
+| **FX** | effect settings: 4 sliders of the focused effect, effects listed on the right, X / Y / XY PAD shortcuts on the top row | pick effects: tap = on/off per track, hold = its settings |
+| **SND** | pick sound: tabs on the top row (KITS, BASS, SYNTH, PADS, REAL, HITS, FX, LOOPS), 32 slots per tab, a small keyboard with ALL (loop tracks: CHOP + slices) | edit sound: ATTACK, DECAY (top = HOLD), CUTOFF, HIGH PASS, RESONANCE, GAIN, VOLUME, GLIDE (+ MONO/POLY above) |
+| **CLIPS** | clip slots (rows 2–5), scenes 1–4 + STOP ALL, keyboard; optional STOP row | step editor: 2 preview rows, steps (16/32 pads; 2 steps per pad past 32), keyboard; kit tracks: ONE NOTE |
+| **KEYS** | piano keyboard (4 octaves); kit / loop tracks: REPEAT row, 12 drum or slice pads, LATCH / FULL VEL, one-octave keyboard | fret layout (fourths) |
+| **MIX** | faders (rows 1–6), MUTE, SOLO (exclusive; hold one + tap others for several) | live level meters per track (−48…0 dB, peak hold) |
+
+## Pages laid over the sections
+In order (first match wins, `OVERLAY_PAGES`): **MIDI** (opens on ARP & LATCH per track; MIDI again = input routing),
+**XY pad** (part of FX page 2), **PROJECTS**, **SETTINGS** (grid settings), **CLICK SETTINGS** (hold CLICK).
+`onOverlay()` tells whether one is showing; `closeOverlays()` closes them.
+
+## Notes on the pages
+- Detected notes (keytones) blink on KEYS; on kit / loop tracks only on the keyboard rows.
+- Played notes flash (own track pink, other tracks blue) on KEYS and the step editor's keyboard.
+- LP Mini differences come from [Layouts](layouts.md) (`geo()`), not from the pages' own code.

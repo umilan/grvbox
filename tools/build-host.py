@@ -2,7 +2,7 @@
 #   python3 build-host.py <keytones index.html> <out full page> [<out fragment for the claude.ai artifact>]
 # Keytones stays as it is (bars, Pi-auto, settings, detection); its LP view shows LP grid (lpgrid.html)
 # instead of its drawn Launchpad. LP grid drives the Launchpad (keytones' MIDI is switched off here).
-import sys, re
+import sys, re, os
 src, out = sys.argv[1], sys.argv[2]
 frag_out = sys.argv[3] if len(sys.argv) > 3 else None
 s = open(src, encoding='utf-8').read()
@@ -25,7 +25,7 @@ try { if (!localStorage.getItem('keytones-view-v1')) localStorage.setItem('keyto
   #lp-view .lpg-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
   #lp-view[hidden] { display: flex !important; visibility: hidden; pointer-events: none; } /* (kept laid out, so LP grid keeps running) */
 </style>""")
-bridge = """<script>
+bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kt-filter.js'), encoding='utf-8').read() + "</script>\n" + """<script>
 /* LP grid host bridge */
 (() => {
   const view = document.getElementById('lp-view');
@@ -52,6 +52,7 @@ bridge = """<script>
       try { getCtx().resume(); } catch (_) {}
     }
     else if (d.lp === 'ktSettings') openKt(true); // LP grid's Settings > KEYTONES tab
+    else if (d.lp === 'filter') { const f = document.querySelector('.lpgrid-find'); if (f) f.value = d.q || ''; ktFilter(d.q); } // LP grid's filter box
   });
   // Sound: keytones' own synth is replaced by LP grid's tracks (Settings > Audio > Sound = which track plays)
   const TRACK_KEY = 'lpgrid-kt-track';
@@ -100,6 +101,10 @@ bridge = """<script>
       toLp({ kt: 'openLpSettings' });
     });
     body.insertBefore(tabs, body.firstChild);
+    const find = document.createElement('input'); find.type = 'search'; find.className = 'sp-select lpgrid-find'; find.placeholder = 'Filter settings\u2026';
+    find.setAttribute('aria-label', 'Filter settings'); find.style.cssText = 'width:100%;margin-bottom:8px;background-image:none;padding-right:10px';
+    find.addEventListener('input', () => ktFilter(find.value));
+    body.insertBefore(find, tabs.nextSibling);
   }
 })();
 </script>
