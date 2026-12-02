@@ -291,7 +291,10 @@ function voiceSynth(ti, note, t, vel = 1) {
       handle.done = t2;
       t2 = Math.max(t2, t + a + .004);
       if (amp.gain.cancelAndHoldAtTime) amp.gain.cancelAndHoldAtTime(t2); else amp.gain.cancelScheduledValues(t2);
-      amp.gain.setTargetAtTime(0, t2, r / 4 + .002);
+      try { amp.gain.setTargetAtTime(0, t2, r / 4 + .002); }
+      catch (e) { // released right as the decay curve starts (some browsers keep the curve): drop it and release from the peak
+        amp.gain.cancelScheduledValues(t + a + .0025); amp.gain.setTargetAtTime(0, t2, r / 4 + .002);
+      }
       srcs.forEach(x => x.stop(t2 + r * 2 + .05));
     },
   };
