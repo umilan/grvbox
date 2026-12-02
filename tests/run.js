@@ -43,6 +43,7 @@ const ok = (name, cond, info = '') => { console.log(`${cond ? 'PASS' : 'FAIL'}  
   await p.evaluate(() => setLayout('pro', 't'));
   ok('every page draws without errors', await p.evaluate(() => { const pages = [[0, false], [0, true], [1, false], [1, true], [2, false], [2, true], [3, false], [3, true], [4, false]];
     for (const [m, p2] of pages) { activeMode = m; page2 = p2; render(); } appSettings = true; render(); appSettings = false; settings = true; render(); settings = false; openProjects('load'); render(); projPage = false; render(); return true; }));
+  ok('settings / projects / MIDI pages replace each other', await p.evaluate(() => { openSettings(); const a = appSettings && !projPage && !midiPage; openProjects('load'); const b2 = projPage && !appSettings; openMidi(); const c = midiPage && !projPage && !appSettings; closeOverlays(true); render(); return a && b2 && c && !onOverlay(); }));
   // recording: clip length snaps to the bars you played (REC WAITS: the first note starts playback)
   const rec = await p.evaluate(async () => {
     S.bpm = 240; const tr = S.tracks[1]; curTrack = 1; tr.clips = tr.clips.map(() => null); tr.active = -1; prefs.recOffset = 0;

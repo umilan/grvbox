@@ -486,7 +486,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.04';
+const APP_VERSION = 'v3.05';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -973,7 +973,11 @@ S.tracks = JSON.parse(DEMOS[0].data).tracks.map(d => Object.assign(newTrack(d.pr
 let curTrack = 0;     // T1–T4
 let activeMode = 3;   // 0 FX/EDIT, 1 INST/SND, 2 CLIP/SEQ, 3 KEY/FRET
 let page2 = false;    // pressing the active section key again
-const mainPage2 = i => i === 0; // FX opens on its effect settings (EDIT); FX again = pick effects
+const mainPage2 = i => i === 0;
+// which page is showing: one of the 5 sections (activeMode + page2), or a page laid over them
+// (grid / app settings, projects, MIDI). The XY pad is part of FX page 2.
+const onOverlay = () => !!(settings || appSettings || projPage || midiPage);
+function closeOverlays(xyToo = false) { settings = false; appSettings = false; projPage = false; midiPage = false; if (xyToo) { xyPad = false; xyPick = null; } } // FX opens on its effect settings (EDIT); FX again = pick effects
 let settings = false; // click settings page (hold CLICK)
 let appSettings = false; // SETTINGS page (top-right corner button)
 let projPage = false;    // projects page: 'load' (A) or 'save' (B)
@@ -1275,7 +1279,7 @@ function flashTrack(ti, t) {
 }
 // the pad showing track ti's active clip on the CLIPS page (or its step-edit preview rows), if it is on screen
 function clipPadFor(ti) {
-  if (activeMode !== 2 || settings || appSettings || projPage || midiPage) return null;
+  if (activeMode !== 2 || onOverlay()) return null;
   const tr = S.tracks[ti], slot = tr.active;
   if (slot < 0 || tr.stopped || !tr.clips[slot]) return null;
   let r = slot;
@@ -1294,7 +1298,7 @@ function flashNote(ti, note, t) {
   if (anySolo ? !tr.solo : tr.mute) return; // solo wins over mute
   setTimeout(() => {
     // KEYS page and the step editor's keyboard show the notes as they sound
-    if (!(activeMode === 3 || activeMode === 2) || settings || appSettings || projPage || midiPage) return;
+    if (!(activeMode === 3 || activeMode === 2) || onOverlay()) return;
     const cls = ti === curTrack ? 'nhit' : 'ohit';
     padsForNote(note).forEach(p => {
       p.classList.add(cls);
@@ -1874,7 +1878,7 @@ function applyAuto(ti, a) {
       const snd = a.pc >= 0 ? (tr.kit[a.pc] ||= { preset: tr.preset, L: [...tr.L] }) : tr;
       snd.L[a.i] = a.v;
     }
-    if (ti === curTrack && activeMode === 1 && !settings && !appSettings && !projPage && !midiPage) {
+    if (ti === curTrack && activeMode === 1 && !onOverlay()) {
       setTimeout(() => { renderPads(); renderScreen(); }, 0);
     }
     return;
@@ -2486,7 +2490,7 @@ const oneNoteOn = tr => !!(tr.split && tr.seqOne);
 const sameNote = (tr, n) => ((n % 12) + 12) % 12 === ((tr.last % 12) + 12) % 12;
 // LP MINI (no arrow buttons): the empty spots above the low and high C of a keyboard change the octave (\u2193 / \u2191)
 function octKey(r, c) {
-  if (!isMini() || r !== 6 || (c !== 0 && c !== 7) || settings || appSettings || projPage || midiPage || xyPad) return 0;
+  if (!isMini() || r !== 6 || (c !== 0 && c !== 7) || onOverlay() || xyPad) return 0;
   const tr = S.tracks[curTrack];
   let kb = false;
   if (activeMode === 3) kb = !page2;                                   // KEYS (piano or the kit layout)
@@ -2497,15 +2501,15 @@ function octKey(r, c) {
 }
 // TRACK PAGES (grid settings): a track tap opens KEYS; tapping the same track again goes on to SND, then FX, then KEYS again
 function trackPage(same) {
-  const onPage = !(settings || appSettings || projPage || midiPage || xyPad);
+  const onPage = !(onOverlay() || xyPad);
   const next = same && onPage ? ({ 3: 1, 1: 0 })[activeMode] ?? 3 : 3;
-  settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null;
+  closeOverlays(true);
   activeMode = next; page2 = mainPage2(next);
   releaseAll(); render(); say(`${labelOf(trackButtons[curTrack]).replace(/\n/g, ' ')} \u00b7 ${MODES[next]}`);
 }
 function trackSubpage(i) {
   if (i !== curTrack) selectTrack(i);
-  if (settings || appSettings || projPage || midiPage || xyPad) { settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null; page2 = mainPage2(activeMode); }
+  if (onOverlay() || xyPad) { closeOverlays(true); page2 = mainPage2(activeMode); }
   page2 = !page2;
   releaseAll(); render(); say(`${labelOf(trackButtons[curTrack]).replace(/\n/g, ' ')} \u00b7 ${MODES[activeMode]} \u00b7 ${PAGE_NAMES[activeMode][page2 ? 1 : 0]}`);
 }
@@ -2513,7 +2517,7 @@ function selectTrack(i) { if (trackOff(i)) return say('Track 8 is not available 
 // ← → transpose the KEYS page by semitones (±12)
 function shiftTrans(d) {
   // on CLIPS: ← → shorten / lengthen the selected track's clip by one step
-  if (activeMode === 2 && !settings && !appSettings && !projPage && !midiPage) {
+  if (activeMode === 2 && !onOverlay()) {
     const tr = S.tracks[curTrack], cl = tr.clips[tr.active];
     if (!cl) return say('No clip on this track yet');
     commit();
@@ -2522,7 +2526,7 @@ function shiftTrans(d) {
     render();
     return say(`Clip ${tr.active + 1} length · ${cl.len} steps`);
   }
-  if (activeMode !== 3 || settings || appSettings || projPage || midiPage) return say('← → transpose on KEYS and change clip length on CLIPS');
+  if (activeMode !== 3 || onOverlay()) return say('← → transpose on KEYS and change clip length on CLIPS');
   S.transpose = Math.max(-12, Math.min(12, S.transpose + d));
   render();
   say(`Transpose ${S.transpose > 0 ? '+' : ''}${S.transpose}`);
@@ -2589,7 +2593,7 @@ function keysNote(r, c) {
   return n === null ? null : n + S.transpose;
 }
 // transpose applies only while the KEYS page is showing
-const keysTranspose = () => (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage ? S.transpose : 0);
+const keysTranspose = () => (activeMode === 3 && !onOverlay() ? S.transpose : 0);
 
 // Vertical faders: the bottom pad = 0, the top pad = the highest level. LP MINI hides the top pad row, so its faders
 // spread the same range over the pads it shows (both ends stay reachable, e.g. DECAY's HOLD). -1 = not a fader pad.
@@ -2817,7 +2821,7 @@ async function loadLoopFile(slot, file) {
 // Drag & drop an audio file onto a loop slot (SND page, loop row): the pad under the pointer lights up
 const loopSlotAt = el => {
   const pad = el && el.closest && el.closest('.btn.pad');
-  if (!pad || activeMode !== 1 || page2 || settings || appSettings || projPage || midiPage || xyPad) return -1;
+  if (!pad || activeMode !== 1 || page2 || onOverlay() || xyPad) return -1;
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (pads[r][c] === pad) { const sl = sndSlot(r, c); return sl && sl.kind === 'loop' ? sl.slot : sl && sl.kind === 'preset' ? 1000 + sl.i : -1; }
   return -1; // a loop slot, or 1000 + a sound slot's preset
 };
@@ -3331,7 +3335,7 @@ let selBlink = false;
 function blinkLoop() {
   selBlink = !selBlink;
   document.documentElement.classList.toggle('blinkon', selBlink); // queued clips and clips waiting to record blink on the same clock
-  if (!(xyPad || settings || appSettings || projPage || midiPage)) renderPads();
+  if (!(xyPad || onOverlay())) renderPads();
   blinkKeys();
   setTimeout(blinkLoop, 60000 / S.bpm / 4);
 }
@@ -3392,7 +3396,7 @@ function clipSlotDesc(r, c) {
   return { label: clab, tone: 'clipoff' }; // a clip that isn't playing
 }
 function padDesc(r, c) {
-  if (activeMode !== 0 || !page2 || settings || appSettings || projPage || midiPage) { xyPad = false; xyPick = null; }
+  if (activeMode !== 0 || !page2 || onOverlay()) { xyPad = false; xyPick = null; }
   if (midiPage) return midiDesc(r, c);
   if (xyPad) return xyDesc(r, c);
   if (projPage) return projDesc(r, c);
@@ -4045,7 +4049,7 @@ const keysDown = new Map();
 // Pads that show note n on the current page (to light them while the key is held)
 function padsForNote(n) {
   const out = [];
-  if (settings || appSettings || projPage || midiPage) return out; // these pages show no keys
+  if (onOverlay()) return out; // these pages show no keys
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     let m = null;
     if (activeMode === 3) m = keysNote(r, c);
@@ -4201,7 +4205,7 @@ function renderPads() {
     if (tone !== 'white') b.classList.add(tone);
     b.classList.toggle('faded', !!d.faded);
     b.classList.toggle('multi', !!d.multi); // several lines (a step's notes): smaller text
-    b.classList.toggle('ktdet', ktNotes.size > 0 && activeMode === 3 && !settings && !appSettings && !projPage && !midiPage && !xyPad && (!kitKeys() || r >= 6) && ktNotes.has(keysNote(r, c))); // detected by keytones (kit / loop tracks: only on the keyboard rows, not the drum or slice pads)
+    b.classList.toggle('ktdet', ktNotes.size > 0 && activeMode === 3 && !onOverlay() && !xyPad && (!kitKeys() || r >= 6) && ktNotes.has(keysNote(r, c))); // detected by keytones (kit / loop tracks: only on the keyboard rows, not the drum or slice pads)
     b.classList.toggle('colhl', !!d.hl && !tokOff('column'));
     if (b.textContent !== (d.label || '')) b.textContent = d.label || '';
     const inactive = d.tone === 'off' || d.tone === 'gap';
@@ -4229,20 +4233,20 @@ function instName(tr) {
   return lp ? lp.name : tr.split && tr.kitName ? tr.kitName : pName(tr.preset);
 }
 // SETTINGS is part of the section group: while it's open no section is lit
-function openSettings() { appSettings = true; projPage = false; midiPage = false; settings = false; releaseAll(); render(); }
+function openSettings() { closeOverlays(); appSettings = true; releaseAll(); render(); }
 function openProjects(mode) {
   if (projPage === mode && isMini()) { // LP MINI: PROJECTS again = next page of project slots
     projBank = (projBank + 1) % projPages(); render();
     const n = projPerPage();
     return say(`Projects ${projBank * n + 1}\u2013${Math.min(PROJ_SLOTS, projBank * n + n)} \u00b7 PROJECTS again for the next page`);
   }
-  if (!projPage) projBank = currentProj >= 0 ? Math.floor(currentProj / projPerPage()) : 0; projPage = mode; appSettings = false; midiPage = false; settings = false; releaseAll(); render(); }
+  if (!projPage) projBank = currentProj >= 0 ? Math.floor(currentProj / projPerPage()) : 0; closeOverlays(); projPage = mode; releaseAll(); render(); }
 // Section buttons (and their keys): pick a section; the selected one again flips to its page 2
 function pickSection(i) {
   // a page with no exit button of its own (settings, projects, MIDI, XY pad): the lit section key is BACK,
   // returning to the page you came from; another section key goes to that section
-  if (settings || appSettings || projPage || midiPage) {
-    settings = false; appSettings = false; projPage = false; midiPage = false;
+  if (onOverlay()) {
+    closeOverlays();
     if (i !== activeMode) { activeMode = i; page2 = mainPage2(i); }
     releaseAll(); render(); say(`${MODES[activeMode]} · ${PAGE_NAMES[activeMode][page2 ? 1 : 0]}`); return;
   }
@@ -4262,10 +4266,10 @@ document.addEventListener('keydown', e => {
   const cur = SECTION_ORDER.indexOf(midiPage ? 'midi' : activeMode);
   const nx = SECTION_ORDER[(Math.max(0, cur) + st + SECTION_ORDER.length) % SECTION_ORDER.length];
   if (nx === 'midi') { openMidi(); return; }
-  settings = false; appSettings = false; projPage = false; midiPage = false; xyPad = false; xyPick = null;
+  closeOverlays(true);
   activeMode = nx; page2 = mainPage2(nx); releaseAll(); render(); say(`${MODES[nx]} \u00b7 ${PAGE_NAMES[nx][page2 ? 1 : 0]}`);
 });
-function openMidi() { midiOutPage = midiPage ? !midiOutPage : true; /* MIDI opens on ARP & LATCH; tap again for input routing */ midiPage = true; appSettings = false; projPage = false; settings = false; releaseAll(); startMidi(); render(); }
+function openMidi() { midiOutPage = midiPage ? !midiOutPage : true; /* MIDI opens on ARP & LATCH; tap again for input routing */ closeOverlays(); midiPage = true; releaseAll(); startMidi(); render(); }
 function renderModes() {
   modeButtons.forEach((m, j) => {
     m.setAttribute('aria-checked', String(j === activeMode && !appSettings && !projPage && !midiPage));
@@ -5028,7 +5032,7 @@ function ktToggle(on = !ktUI) { ktUI = on; ktSync(); say(ktUI ? 'Keytones \u00b7
 window.addEventListener('message', e => {
   if (KT_HOSTED && e.source === window.parent) { // from keytones (the page around LP grid)
     const d = e.data || {};
-    if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage) renderPads(); }
+    if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
     else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
     else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
@@ -5045,7 +5049,7 @@ window.addEventListener('message', e => {
   else if (d.kt === 'lpSettings') { ioDlg.classList.toggle('over', ktUI); ioOpen(true); ioTab('lp'); } // the LP GRID tab in the keytones panel
   else if (d.kt === 'back') ktToggle(false); // its \u2190 LP grid button (in the keytones top bar)
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
-  else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !settings && !appSettings && !projPage && !midiPage) renderPads(); }
+  else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
 });
 if (!KT_HOSTED) ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.cursor = 'pointer'; e.title = 'Keytones (note detection)'; e.addEventListener('click', () => ktToggle()); } });
 ktSync();
