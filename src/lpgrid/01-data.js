@@ -1,5 +1,5 @@
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.06';
+const APP_VERSION = 'v3.07';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;

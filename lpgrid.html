@@ -486,7 +486,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.06';
+const APP_VERSION = 'v3.07';
 // if anything fails while the app starts, say so on the page (instead of a half-working grid) with a way out
 addEventListener('error', e => {
   if (document.getElementById('bootErr')) return;
@@ -4638,35 +4638,43 @@ const LP_PAL = [[0, 0, 0, 0], [1, 28, 28, 28], [2, 124, 124, 124], [3, 255, 255,
   [6, 89, 0, 0], [9, 255, 84, 0], [8, 255, 189, 108], [12, 255, 255, 76], [13, 255, 255, 0], [14, 89, 89, 0], [15, 25, 25, 0],
   [21, 0, 255, 0], [22, 0, 89, 0], [37, 0, 169, 255], [41, 76, 136, 255], [45, 0, 0, 255], [46, 0, 0, 89], [47, 0, 0, 25],
   [49, 135, 76, 255], [52, 255, 76, 255], [53, 255, 0, 255], [54, 89, 0, 89], [55, 25, 0, 25], [56, 255, 76, 135], [57, 255, 0, 84], [58, 89, 0, 29]];
-const TOKENS = [
-  ['idle', 'Idle (off)'], ['idleB', 'Idle B'], ['keys', 'White keys'], ['keysB', 'Black keys'], ['active', 'Active'], ['space', 'Non-interactive space'],
-  ['pressed', 'Pressed'], ['warning', 'Warning (REC, CLEAR)'], ['success', 'Success (SAVE, PLAY)'], ['playOff', 'PLAY passive'], ['recOff', 'REC passive'],
-  ['side', 'Side buttons'], ['sideOn', 'Side buttons active'],
-  // optional (a checkbox switches each off)
-  ['played', 'Currently played note (overlay)'], ['playhead', 'Playhead'], ['column', 'Highlighted track column'],
+/* THEME COLOURS: one entry per colour of the theme editor, in its order. Fields:
+   k: key (stored in themes) · label · base: follows that colour until set · def: its own default [css, LED]
+   optional: a checkbox switches it off · overlay: laid over other colours (keeps its opacity)
+   divider: a line after it · section: [heading, note] above it · act: the LP MINI top-row button it colours */
+const THEME_COLOURS = [
+  { k: 'idle', label: 'Idle (off)' }, { k: 'idleB', label: 'Idle B' }, { k: 'keys', label: 'White keys' }, { k: 'keysB', label: 'Black keys', base: 'idleB' },
+  { k: 'active', label: 'Active' }, { k: 'space', label: 'Non-interactive space' }, { k: 'pressed', label: 'Pressed' },
+  { k: 'warning', label: 'Warning (REC, CLEAR)' }, { k: 'success', label: 'Success (SAVE, PLAY)' }, { k: 'playOff', label: 'PLAY passive' }, { k: 'recOff', label: 'REC passive' },
+  { k: 'side', label: 'Side buttons' }, { k: 'sideOn', label: 'Side buttons active' },
+  { k: 'played', label: 'Currently played note (overlay)', optional: true, overlay: true },
+  { k: 'playhead', label: 'Playhead', optional: true, overlay: true },
+  { k: 'column', label: 'Highlighted track column', optional: true, overlay: true, divider: true },
   // below the divider: colours that follow one of the above until you change them
-  ['xy', 'XY pad'], ['clipempty', 'Empty clip slots'], ['clipoff', 'Stopped clips'],
-  ['tab', 'Tabs (SND)'], ['tabOn', 'Active tab'], ['mute', 'MUTE off'], ['muteOn', 'MUTE on'], ['solo', 'SOLO off'], ['soloOn', 'SOLO on'], ['dim', 'Dimmed'], ['allKey', 'ALL key (SND)'],
-  // sequencer (step editor)
-  ['step', 'Empty steps'], ['stepon', 'Filled steps'], ['stepSel', 'Selected step (blink)'], ['seqHead', 'Playhead'], ['stepOut', 'Past the clip end'],
-  // flashing states (a heading above the first)
-  ['copied', 'DUP on, copied items'], ['queued', 'Queued clips'], ['recDim', 'REC waiting (dim phase)'], ['detected', 'Detected notes (keytones)'],
-  // the LP MINI top row, one colour per action (off state; each follows Side buttons until set)
-  ['actProjects', 'PROJECTS'], ['actSave', 'SAVE'], ['actDup', 'DUP'], ['actClear', 'CLEAR'], ['actUndo', 'UNDO'], ['actSettings', 'SETTINGS'], ['actClick', 'CLICK'], ['actTap', 'TAP TEMPO'],
+  { k: 'xy', label: 'XY pad', base: 'idleB' }, { k: 'clipempty', label: 'Empty clip slots', base: 'idleB' }, { k: 'clipoff', label: 'Stopped clips', base: 'idle' },
+  { k: 'tab', label: 'Tabs (SND)', base: 'keysB' }, { k: 'tabOn', label: 'Active tab', base: 'active' },
+  { k: 'mute', label: 'MUTE off', base: 'idleB' }, { k: 'muteOn', label: 'MUTE on', base: 'active' }, { k: 'solo', label: 'SOLO off', base: 'idle' }, { k: 'soloOn', label: 'SOLO on', base: 'active' },
+  { k: 'dim', label: 'Dimmed', base: 'idleB' }, { k: 'allKey', label: 'ALL key (SND)', base: 'dim' },
+  { k: 'step', label: 'Empty steps', base: 'idleB', section: ['Sequencer', 'The step editor. Until set, each follows a colour above (selected step: Active, playhead: Playhead, past the end: Non-interactive space).'] },
+  { k: 'stepon', label: 'Filled steps', base: 'active' }, { k: 'stepSel', label: 'Selected step (blink)', base: 'active' },
+  { k: 'seqHead', label: 'Playhead', base: 'playhead' }, { k: 'stepOut', label: 'Past the clip end', base: 'space' },
+  { k: 'copied', label: 'DUP on, copied items', def: ['#ffe14a', 13], section: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] },
+  { k: 'queued', label: 'Queued clips', base: 'active' }, { k: 'recDim', label: 'REC waiting (dim phase)', base: 'idleB' }, { k: 'detected', label: 'Detected notes (keytones)', def: ['#e8221b', 5] },
+  { k: 'actProjects', label: 'PROJECTS', base: 'side', act: 'LOAD', section: ['LP Mini top row', 'Each action button’s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'] },
+  { k: 'actSave', label: 'SAVE', base: 'side', act: 'SAVE' }, { k: 'actDup', label: 'DUP', base: 'side', act: 'DUP' }, { k: 'actClear', label: 'CLEAR', base: 'side', act: 'CLEAR' },
+  { k: 'actUndo', label: 'UNDO', base: 'side', act: 'UNDO' }, { k: 'actSettings', label: 'SETTINGS', base: 'side', act: 'SET2' }, { k: 'actClick', label: 'CLICK', base: 'side', act: 'CLICK' }, { k: 'actTap', label: 'TAP TEMPO', base: 'side', act: 'TAP' },
 ];
-const ACT_TOKENS = { actProjects: () => fnKeys.LOAD, actSave: () => fnKeys.SAVE, actDup: () => fnKeys.DUP, actClear: () => fnKeys.CLEAR,
-  actUndo: () => fnKeys.UNDO, actSettings: () => fnKeys.SET2, actClick: () => fnKeys.CLICK, actTap: () => fnKeys.TAP };
-const TOKEN_SECTIONS = { step: ['Sequencer', 'The step editor. Until set, each follows a colour above (selected step: Active, playhead: Playhead, past the end: Non-interactive space).'], actProjects: ['LP Mini top row', 'Each action button\u2019s own colour while it is off (on, it shows its state colour). Until set, each follows Side buttons.'], copied: ['Flashing states', 'Colours that blink. SAVE blinks in Success, CLEAR in Warning, REC armed between Warning and REC passive.'] };
-const TOKEN_DIVIDER = 'column'; // a line after this one
-const OPTIONAL_TOKENS = ['played', 'playhead', 'column']; // can be switched off (tokens.offs)
+// the lists the rest of the code reads, all made from THEME_COLOURS
+const TOKENS = THEME_COLOURS.map(t => [t.k, t.label]);
+const TOKEN_DIVIDER = THEME_COLOURS.find(t => t.divider).k; // a line after this one
+const OPTIONAL_TOKENS = THEME_COLOURS.filter(t => t.optional).map(t => t.k); // can be switched off (tokens.offs)
+const OVERLAY_TOKENS = new Set(THEME_COLOURS.filter(t => t.overlay).map(t => t.k));
+const TOKEN_BASE = Object.fromEntries(THEME_COLOURS.filter(t => t.base).map(t => [t.k, t.base])); // follows another until set (also: themes saved before it existed)
+const TOKEN_DEFAULT = Object.fromEntries(THEME_COLOURS.filter(t => t.def).map(t => [t.k, t.def]));
+const TOKEN_SECTIONS = Object.fromEntries(THEME_COLOURS.filter(t => t.section).map(t => [t.k, t.section]));
+const ACT_TOKENS = Object.fromEntries(THEME_COLOURS.filter(t => t.act).map(t => [t.k, () => fnKeys[t.act]]));
 const tokOff = k => !!(theme && theme.tokens && theme.tokens.offs && theme.tokens.offs.includes(k));
-// colours that follow another until set (also: themes saved before they existed)
-const TOKEN_BASE = { tab: 'keysB', tabOn: 'active', keysB: 'idleB', xy: 'idleB', step: 'idleB', stepon: 'active', clipempty: 'idleB', clipoff: 'idle', queued: 'active',
-  mute: 'idleB', muteOn: 'active', solo: 'idle', soloOn: 'active', dim: 'idleB', allKey: 'dim', recDim: 'idleB', stepSel: 'active', seqHead: 'playhead', stepOut: 'space',
-  actProjects: 'side', actSave: 'side', actDup: 'side', actClear: 'side', actUndo: 'side', actSettings: 'side', actClick: 'side', actTap: 'side' };
-const TOKEN_DEFAULT = { copied: ['#ffe14a', 13], detected: ['#e8221b', 5] }; // own colour until set: DUP yellow
 const tokOf = (tokens, k) => tokens[k] || (TOKEN_BASE[k] && tokOf(tokens, TOKEN_BASE[k])) || TOKEN_DEFAULT[k] || ['#000000', 0];
-const OVERLAY_TOKENS = new Set(['played', 'playhead', 'column']); // laid over other colours: they keep their opacity
 const TOKEN_ROLES = { // role -> token
   pad: 'idle', keyL: 'idle', keyW: 'keys', empty: 'idle', solo: 'solo', arm: 'idle', clipoff: 'clipoff',
   clipempty: 'clipempty', // empty clip slots
