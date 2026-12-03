@@ -506,7 +506,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.28';
+const APP_VERSION = 'v3.29';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -2655,7 +2655,7 @@ const PAGES = [
           const i = sl.i;
           return { label: userSmp[i] ? `${userSmp[i].name.slice(0, 10)}\n\u266a WAV` : PRESETS[i].n, tone: tr.loop < 0 && soundFor(tr, tr.kitSel).preset === i ? 'sel' : 'white' };
         }
-        if (sl && sl.kind === 'kit') return { label: `KIT\n${KITS[sl.k].n}`, tone: tr.loop < 0 && tr.split && tr.kitName === KITS[sl.k].n ? 'sel' : 'kit' };
+        if (sl && sl.kind === 'kit') return { label: `KIT\n${KITS[sl.k].n}`, tone: tr.loop < 0 && tr.split && tr.kitName === KITS[sl.k].n ? 'sel' : 'white' } // same colour as the other sound tabs;
         if (sl && sl.kind === 'loop') { // audio loop slots: your own files
           const c = sl.slot, L = loopSlots[c];
           if (audioRec && audioRec.slot === c) // recording from the audio input: blinks while waiting for a bar line

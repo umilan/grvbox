@@ -56,3 +56,6 @@ settings.md: four tabs (LP GRID, KEYTONES, AUDIO, MIDI) in both panels; the filt
 
 ## [2026-12-03] ingest | Detected notes on one-octave keyboards (v3.28)
 pages.md, overview.md: detected notes also show on SND, CLIPS and step-editor keyboards; one-octave keyboards match by note name (any octave), the KEYS piano by exact note.
+
+## [2026-12-03] ingest | KITS tab colour (v3.29)
+pages.md: SND KITS slots use the same pad colour as the other sound tabs (tone white, not kit).
