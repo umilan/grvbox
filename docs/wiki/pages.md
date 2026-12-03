@@ -2,7 +2,7 @@
 title: Pages
 summary: The five sections (FX, SND, CLIPS, KEYS, MIX), their second pages and the pages laid over them.
 sources: [src/lpgrid/07-pages.js, src/lpgrid/07-actions.js, src/lpgrid/08-render.js]
-updated: v3.29
+updated: v3.31
 ---
 
 # Pages
@@ -20,7 +20,7 @@ second page (`mainPage2`). In code every section is one object in `PAGES` (`src/
 | **MIX** | faders (rows 1–6), MUTE, SOLO (exclusive; hold one + tap others for several) | live level meters per track (−48…0 dB, peak hold) |
 
 ## Pages laid over the sections
-In order (first match wins, `OVERLAY_PAGES`): **MIDI** (opens on ARP & LATCH per track; MIDI again = input routing),
+In order (first match wins, `OVERLAY_PAGES`): **MIDI** (opens on ARP & LATCH per track; MIDI again = input routing: per track, rows M1–M4 = MIDI input slots (● = a device is connected; the slot's source picked in Settings > MIDI shows on a second line), then CLIPS, AUTO KBD, MUTE),
 **XY pad** (part of FX page 2), **PROJECTS**, **SETTINGS** (grid settings), **CLICK SETTINGS** (hold CLICK).
 `onOverlay()` tells whether one is showing; `closeOverlays()` closes them.
 

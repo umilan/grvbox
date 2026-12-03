@@ -34,18 +34,33 @@ function ioRefresh() {
   const st = { idle: 'MIDI is off.', asking: 'Waiting for permission\u2026', ok: 'MIDI is on.', unavailable: 'MIDI isn\u2019t available here (try Chrome or Edge, or the GitHub Pages version).' }[midiStatus];
   $io('ioMidiState').textContent = st;
   $io('ioMidiOn').hidden = midiStatus === 'ok' || midiStatus === 'asking';
-  const roles = [['lp', 'Launchpad (grid)'], ['trig', 'TRIG IO'], ['pad8', '8PAD'], ['keys', 'EXT KEYS'], ['off', 'Ignore']];
+  const roles = [['lp', 'Launchpad (grid)'], ['midi', 'MIDI (M1\u2013M4)'], ['off', 'Ignore']];
   const ins = [];
   if (midiAccess) midiAccess.inputs.forEach(inp => { if (inp.state !== 'disconnected') ins.push(inp.name || 'MIDI in'); });
   $io('ioIns').replaceChildren(...ins.map(name => {
     const row = document.createElement('label'); row.className = 'row';
     const t = document.createElement('span'); t.textContent = name; t.title = name;
     const sel = document.createElement('select');
-    const auto = !(prefs.midiRoles || {})[name] && lpSkip(name) ? 'off' : slotFor(name);
+    const auto = !(prefs.midiRoles || {})[name] && lpSkip(name) ? 'off' : roleFor(name);
     ioSelect(sel, roles, auto);
     sel.addEventListener('change', () => {
       prefs.midiRoles = { ...(prefs.midiRoles || {}), [name]: sel.value }; savePrefs();
       if (midiAccess) refreshMidiInputs(midiAccess);
+    });
+    row.append(t, sel); return row;
+  }));
+  // M1\u2013M4: each slot's source (any input not used as the Launchpad grid); a pick shows under M# on the MIDI page
+  const srcs = ins.filter(n => roleFor(n) === 'midi');
+  $io('ioSlots').replaceChildren(...MIDI_SLOTS.map((sl, i) => {
+    const row = document.createElement('label'); row.className = 'row';
+    const t = document.createElement('span'); t.textContent = sl.label;
+    const sel = document.createElement('select'), cur = midiSlotSrc(i);
+    const opts = [['', sl.re ? 'Auto (by name)' : 'None'], ...srcs.map(n => [n, n])];
+    if (cur && !srcs.includes(cur)) opts.push([cur, `${cur} (not connected)`]);
+    ioSelect(sel, opts, cur);
+    sel.addEventListener('change', () => {
+      const s = [0, 1, 2, 3].map(k => midiSlotSrc(k)); s[i] = sel.value; prefs.midiSlots = s; savePrefs();
+      if (midiAccess) refreshMidiInputs(midiAccess); else if (midiPage) render();
     });
     row.append(t, sel); return row;
   }));

@@ -250,7 +250,7 @@ function setLayout(hw, why) {
    bottom row 101\u2013108 (Pro MK3) or 1\u20138 (Pro 2015). Pads send notes, the round buttons send CC.
    A press on the hardware presses the button in the same spot on screen, and the LEDs copy the screen. */
 const LP_PORT_SKIP = /\bDAW\b|\bDIN\b|MIDIIN\d|MIDIOUT\d|live port|midi port/i; // Pro 2015: buttons and LEDs use the Standalone port
-const lpSkip = name => MIDI_SLOTS[0].re.test(name || '') && LP_PORT_SKIP.test(name || '');
+const lpSkip = name => LP_RE.test(name || '') && LP_PORT_SKIP.test(name || '');
 let lpOut = null, lpMk3 = false, lpByHw = new Map();
 const lpLeds = new Map();
 // screen cell (grid row / column, 1-based from the top-left) \u2192 hardware id
@@ -310,7 +310,7 @@ function lpConnect(access) {
     let best = -1;
     access.outputs.forEach(o => {
       const n = o.name || '';
-      if (o.state === 'disconnected' || !MIDI_SLOTS[0].re.test(n) || LP_PORT_SKIP.test(n)) return;
+      if (o.state === 'disconnected' || !LP_RE.test(n) || LP_PORT_SKIP.test(n)) return;
       const sc = /standalone/i.test(n) ? 3 : /live port/i.test(n) ? 0 : /\bMIDI\b/i.test(n) ? 2 : 1;
       if (sc > best) { best = sc; port = o; }
     });

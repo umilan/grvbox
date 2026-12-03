@@ -45,6 +45,8 @@ const PROJECT_UPGRADES = [
     (d.clips || []).forEach(cl => cl && (cl.auto || []).forEach(a => { if (a.k === 'vol') a.v = volFromOld(a.v); }));
   })],
   [3, 'v2.85: time sliders run shortest \u2192 longest from the bottom', p => flipOldRates(p)],
+  [4, 'v3.31: MIDI input slots are M1\u2013M4 (were LP, TRIG IO, 8PAD, EXT KEYS)', p => p.tracks.forEach(d => {
+    const m = { lp: 'm1', trig: 'm2', pad8: 'm3', keys: 'm4' }; if (d && m[d.input]) d.input = m[d.input]; })],
 ];
 const PROJECT_VERSION = PROJECT_UPGRADES[PROJECT_UPGRADES.length - 1][0];
 function makeProject(spec) {
@@ -158,16 +160,25 @@ let midiPage = false;    // MIDI input page (MIDI button)
 let midiStatus = 'idle', midiInputs = [], midiOutputs = []; // inputs [{ id, name, slot }], outputs [{ id, name, port }]
 let midiOutPage = false; // MIDI page 2: ARP & LATCH per track (tap MIDI again)
 const midiHeld = new Map();
-// MIDI device slots on the MIDI page (rows 1\u20134, top to bottom). A connected device lands in the first
-// slot whose name pattern matches; anything unrecognised counts as an external keyboard.
+// MIDI input slots M1\u2013M4 on the MIDI page (rows 1\u20134, top to bottom). Settings > MIDI picks each slot's source
+// (prefs.midiSlots[i] = input name). A device no slot names lands in its 'auto' slot when that slot is empty:
+// a Trigger IO in M2, a sample pad in M3, anything else in M4.
+const LP_RE = /launchpad|^lp(pro|mini|x)/i; // a Launchpad = the grid itself
 const MIDI_SLOTS = [
-  { id: 'lp', label: 'LP', re: /launchpad|^lp(pro|mini|x)/i },
-  { id: 'trig', label: 'TRIG IO', re: /trigger/i },
-  { id: 'pad8', label: '8PAD', re: /sample\s*pad/i },
-  { id: 'keys', label: 'EXT KEYS', re: /./ },
+  { id: 'm1', label: 'M1' },
+  { id: 'm2', label: 'M2', re: /trigger/i },
+  { id: 'm3', label: 'M3', re: /sample\s*pad/i },
+  { id: 'm4', label: 'M4', re: /./ },
 ];
-// a role picked in Audio & MIDI settings wins over the name match ('off' = ignore this input)
-const slotFor = name => (prefs.midiRoles || {})[name] || MIDI_SLOTS.find(sl => sl.re.test(name || 'MIDI in')).id;
+const midiSlotSrc = i => ((prefs.midiSlots || [])[i] || ''); // the source picked for slot i ('' = none picked)
+// an input's role: 'lp' (the grid), 'midi' (plays through slots M1\u2013M4) or 'off'; a role picked in settings wins
+const roleFor = name => (prefs.midiRoles || {})[name] || (LP_RE.test(name || '') ? 'lp' : 'midi');
+function slotsFor(name) { // slot ids an input plays through
+  const picked = MIDI_SLOTS.filter((sl, i) => midiSlotSrc(i) === name).map(sl => sl.id);
+  if (picked.length) return picked;
+  const i = MIDI_SLOTS.findIndex(sl => sl.re && sl.re.test(name || 'MIDI in'));
+  return i >= 0 && !midiSlotSrc(i) ? [MIDI_SLOTS[i].id] : [];
+}
 let midiAccess = null;
 function refreshMidiInputs(access) {
   midiInputs = [];
@@ -175,13 +186,13 @@ function refreshMidiInputs(access) {
     if (inp.state === 'disconnected') return;
     // a Launchpad's DIN port is ignored; its DAW port is listened to as well: out of Programmer mode the
     // Mini MK3 / X send the side buttons there (a press arriving on both ports counts once)
-    if (!(prefs.midiRoles || {})[inp.name] && MIDI_SLOTS[0].re.test(inp.name || '') && /\bDIN\b|midi port/i.test(inp.name)) return;
-    const slot = slotFor(inp.name);
-    if (slot === 'off') { inp.onmidimessage = null; return; }
-    midiInputs.push({ id: inp.id, name: inp.name || 'MIDI in', slot });
+    if (!(prefs.midiRoles || {})[inp.name] && LP_RE.test(inp.name || '') && /\bDIN\b|midi port/i.test(inp.name)) return;
+    const role = roleFor(inp.name), slots = role === 'lp' ? ['lp'] : role === 'midi' ? slotsFor(inp.name || 'MIDI in') : [];
+    if (!slots.length) { inp.onmidimessage = null; return; }
+    midiInputs.push({ id: inp.id, name: inp.name || 'MIDI in', slot: slots[0], slots });
     inp.onmidimessage = e => { // the message's own time, on the audio clock (for recording)
       recAt = AC && e.timeStamp ? AC.currentTime - Math.max(0, Math.min(.2, (performance.now() - e.timeStamp) / 1000)) : null;
-      try { onMidi(slot, e.data, inp.name); } finally { recAt = null; }
+      try { onMidi(slots, e.data, inp.name); } finally { recAt = null; }
     };
   });
   const lp = midiInputs.find(m => m.slot === 'lp');
@@ -226,7 +237,9 @@ function onClock(b) {
 }
 const lpRecent = new Map(); // message → time, to count a press that arrives on two Launchpad ports once
 const lpHeldHw = new Set(); // Launchpad pads / buttons held right now ('n<note>' / 'c<cc>')
-function onMidi(id, data, port = '') {
+function onMidi(ids, data, port = '') { // ids: the slots this input plays through (['lp'] = the Launchpad grid)
+  if (!Array.isArray(ids)) ids = [ids];
+  const id = ids[0];
   if (data[0] >= 0xf8) { if (prefs.clockIn) onClock(data[0]); return; }
   const cmd = data[0] & 0xf0, n = data[1], vel = data[2];
   if (id === 'lp') { // the Launchpad is the grid: its buttons press the buttons on screen
@@ -253,8 +266,8 @@ function onMidi(id, data, port = '') {
     return;
   }
   if (midiLearnIn(port, data)) return; // MIDI learn: listening, or a learned control
-  if (cmd === 0x90 && vel > 0) { pressVel = vel / 127; midiNoteOn(id, n); pressVel = 1; }
-  else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) midiNoteOff(id, n);
+  if (cmd === 0x90 && vel > 0) { pressVel = vel / 127; ids.forEach(i => midiNoteOn(i, n)); pressVel = 1; }
+  else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) ids.forEach(i => midiNoteOff(i, n));
 }
 function midiNoteOn(id, n) {
   const targets = inputTargets(id);
@@ -285,13 +298,13 @@ function inputTargets(src) {
 }
 const inputName = v => v === 'kbd' ? 'KBD' : v === 'none' ? 'NONE' : (MIDI_SLOTS.find(sl => sl.id === v) || { label: 'MIDI' }).label;
 // Rows bottom→top: MUTE (live input muted) · AUTO-ARM · KBD · CLIPS (white = clips play) · MIDI devices
-// Rows bottom\u2192top: MUTE \u00b7 KBD \u00b7 CLIPS \u00b7 EXT KEYS \u00b7 8PAD \u00b7 TRIG IO \u00b7 LP (top row empty).
+// Rows bottom\u2192top: MUTE \u00b7 KBD \u00b7 CLIPS \u00b7 M4 \u00b7 M3 \u00b7 M2 \u00b7 M1 (top row empty).
 // An input pad cycles AUTO (plays while the track is selected) \u2192 FIXED (always plays) \u2192 off.
 function midiValueAt(r) {
   if (r === 7) return 'mute';
   if (r === 6) return 'kbd';
   if (r === 5) return 'clips';
-  return r >= 1 && MIDI_SLOTS[r - 1] ? MIDI_SLOTS[r - 1].id : null; // device slots: LP, TRIG IO, 8PAD, EXT KEYS
+  return r >= 1 && MIDI_SLOTS[r - 1] ? MIDI_SLOTS[r - 1].id : null; // device slots: M1\u2013M4
 }
 // MIDI page 2 = ARP: a column per track; from the bottom pad up: LATCH, ARP OFF, 1/1, 1/2, 1/4, 1/8, 1/16, 1/32
 // (MIDI outputs are picked in Audio & MIDI settings; MIDI clock in / out in grid settings)
@@ -317,10 +330,12 @@ function midiDesc(r, c) {
   if (v === 'mute') return { label: 'MUTE', tone: t.inMute ? 'muteon' : 'muteoff' };
   if (v === 'clips') return { label: 'CLIPS', tone: t.clipMute ? 'empty' : 'sel' };
   if (v === 'arm') return { label: `AUTO-ARM\n${t.autoArm ? 'ON' : 'OFF'}`, tone: t.autoArm ? 'armoff' : 'armon' }; // ON = light red, OFF = bright red (always listening)
-  const plugged = midiInputs.some(m => m.slot === v); // \u25cf = a device in this slot is connected
+  const plugged = midiInputs.some(m => (m.slots || [m.slot]).includes(v)); // \u25cf = a device in this slot is connected
+  const si = MIDI_SLOTS.findIndex(sl => sl.id === v), src = si >= 0 ? midiSlotSrc(si) : ''; // M#'s picked source: its 2nd line
   const name = v === 'kbd' ? 'KBD' : inputName(v) + (plugged ? ' \u25cf' : '');
-  if (t.input !== v) return { label: name, tone: c === curTrack ? 'white' : 'empty' };
-  return t.autoArm ? { label: `AUTO\n${name}`, tone: 'sel' } : { label: `FIXED\n${name}`, tone: 'armon' };
+  const sub = src ? `\n${src.length > 10 ? src.slice(0, 9) + '\u2026' : src}` : '';
+  if (t.input !== v) return { label: name + sub, tone: c === curTrack ? 'white' : 'empty' };
+  return t.autoArm ? { label: `AUTO ${name}${sub}`, tone: 'sel' } : { label: `FIXED ${name}${sub}`, tone: 'armon' };
 }
 function midiDown(r, c) {
   if (midiOutPage) return midiOutDown(r, c);
@@ -377,6 +392,10 @@ const PREFS_UPGRADES = [
   ['v3.01: songs are projects', P => {
     if (P.lastSong !== undefined) { if (P.lastProject === undefined) P.lastProject = P.lastSong; delete P.lastSong; }
     [P.customTheme?.tokens, P.customTheme?.base].forEach(t => { if (t && t.actSongs) { t.actProjects ||= t.actSongs; delete t.actSongs; } }); }],
+  ['v3.31: inputs picked as TRIG IO / 8PAD / EXT KEYS become the sources of M2 / M3 / M4', P => {
+    const R = P.midiRoles || {}, at = { trig: 1, pad8: 2, keys: 3 }, sl = P.midiSlots || ['', '', '', ''];
+    Object.keys(R).forEach(n => { if (at[R[n]] !== undefined) { if (!sl[at[R[n]]]) sl[at[R[n]]] = n; R[n] = 'midi'; } });
+    P.midiSlots = sl; }],
 ];
 {
   const done = prefs.dataVer ?? (prefs.dupFix ? 2 : prefs.colFix ? 1 : 0); // (older versions kept one flag per fix)

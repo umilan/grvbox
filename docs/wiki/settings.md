@@ -2,7 +2,7 @@
 title: Settings
 summary: Grid settings (pads) and the Settings panel, with defaults.
 sources: [src/lpgrid/02-state.js (PREFS), src/lpgrid/markup.html, src/lpgrid/09-settings.js]
-updated: v3.27
+updated: v3.31
 ---
 
 # Settings
@@ -42,7 +42,7 @@ LP GRID = Screen, Controller & theme, Diagnostics · KEYTONES = keytones' settin
 |---|---|
 | Screen | LP GRID / KEYTONES (only when LP grid runs on its own) |
 | Controller & theme | Layout (AUTO / LP PRO / LP MINI), Colours + Edit ([Themes](themes.md)), other tracks' notes, split views |
-| MIDI | Turn on MIDI, inputs, Launchpad LEDs (send to, brightness, test, Programmer mode), track outputs, MIDI learn (links, Forget all), clock |
+| MIDI | Turn on MIDI, inputs (each device: Launchpad (grid) / MIDI (M1–M4) / Ignore), **Input slots** M1–M4 (a source per slot, `prefs.midiSlots`; empty M2–M4 = auto by name: Trigger → M2, sample pad → M3, anything else → M4), Launchpad LEDs (send to, brightness, test, Programmer mode), track outputs, MIDI learn (links, Forget all), clock |
 | Audio | output, input (loop recording and keytones' detection mic), **Record offset** (−50…+150 ms, see [Recording](recording.md)); on the host page also *Keytones · detection & keys*: Mic, Phone call mode, Sound (which track keytones' keys play), Sound octave |
 | Diagnostics | error count, clock in use, **Copy error log**, Clear |
 

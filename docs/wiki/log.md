@@ -62,3 +62,6 @@ pages.md: SND KITS slots use the same pad colour as the other sound tabs (tone w
 
 ## [2026-12-03] ingest | Tabs leave the theme editor (v3.30)
 themes.md: a Settings tab tap or a filter text closes the theme editor (before, the tab changed behind it).
+
+## [2026-12-03] ingest | MIDI input slots M1–M4 (v3.31)
+pages.md, settings.md, projects.md: MIDI page device rows are M1–M4; Settings > MIDI picks a source per slot (shown under M#); device roles are Launchpad / MIDI / Ignore; project v4 and a prefs step move the old slots over.
