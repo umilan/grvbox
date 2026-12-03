@@ -37,3 +37,6 @@ No page change (layout detail): LP grid's panel uses keytones' spacing under the
 
 ## [2026-12-03] ingest | keyboard 1–8 follow TRACK PAGES (v3.22)
 gestures.md: the 1–8 keys tap / hold like the track buttons when TRACK PAGES is on.
+
+## [2026-12-03] ingest | faster MIDI learn rainbow (v3.23)
+midi-learn.md: the rainbow cycles 8 colours a beat (4× faster).
