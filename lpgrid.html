@@ -505,7 +505,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.21';
+const APP_VERSION = 'v3.22';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -4204,9 +4204,13 @@ window.addEventListener('keydown', e => {
     return;
   }
   const digit = /^Digit([1-8])$/.exec(e.code);
-  if (digit) { // 1–8 = select track 1–8
+  if (digit) { // 1–8 = the track buttons: select track 1–8 (TRACK PAGES: tap = next page, hold = other subpage, as on screen)
     e.preventDefault(); e.stopPropagation();
-    if (!e.repeat) { selectTrack(+digit[1] - 1); say(`Track ${labelOf(trackButtons[curTrack])}`); }
+    if (e.repeat) return;
+    const i = +digit[1] - 1;
+    if (!prefs.trackPages) { selectTrack(i); say(`Track ${labelOf(trackButtons[curTrack])}`); return; }
+    clearTimeout(digitHold.get(e.code));
+    digitHold.set(e.code, setTimeout(() => { digitHold.set(e.code, 'held'); trackSubpage(i); }, 600));
     return;
   }
   const tapKey = isTapKey(e);
@@ -4219,7 +4223,15 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'BracketRight') { S.click = !S.click; syncFnKeys(); say(S.click ? 'Click on' : 'Click off'); }
   else setRec(!S.rec);
 }, true);
-window.addEventListener('keyup', e => { if (isTapKey(e)) fnKeys.TAP._release(); }, true);
+window.addEventListener('keyup', e => {
+  if (isTapKey(e)) fnKeys.TAP._release();
+  const h = digitHold.get(e.code); // a 1–8 key let go: a tap unless it was held (TRACK PAGES)
+  if (h !== undefined) {
+    digitHold.delete(e.code);
+    if (h !== 'held') { clearTimeout(h); const i = +e.code.slice(5) - 1, same = i === curTrack; selectTrack(i); trackPage(same); }
+  }
+}, true);
+const digitHold = new Map(); // 'DigitN' \u2192 hold timer, or 'held'
 // Space = PLAY/STOP everywhere (captured before focused buttons see it; Enter still presses a focused button)
 window.addEventListener('keydown', e => {
   if (e.code !== 'Space' || inDialog(e) || e.ctrlKey || e.metaKey || e.altKey) return;
