@@ -2,7 +2,7 @@
 title: Overview
 summary: What LP grid is, how it sits inside keytones, the main parts.
 sources: [src/lpgrid/, tools/build-host.py, raw/git-history-v3.15.md]
-updated: v3.15
+updated: v3.28
 ---
 
 # Overview
@@ -13,7 +13,7 @@ editor, played through five sections — FX, SND, CLIPS, KEYS, MIX. Formerly "Bu
 
 The site (`index.html`) is **keytones** — a note-detection app — with LP grid inside its LP view
 (`lpgrid.html` in an iframe). Keytones' view switch moves between its piano bars and LP grid; its
-detected notes light LP grid's KEYS page; its keys play LP grid's tracks. See [Keytones](keytones.md).
+detected notes light LP grid's keyboards (one-octave ones by note name); its keys play LP grid's tracks. See [Keytones](keytones.md).
 
 ## Main parts
 - **Sound**: presets (BASS, SYNTH, PADS, REAL, HITS, FX tabs; 32 each), 32 drum kits, 32 loop slots (5

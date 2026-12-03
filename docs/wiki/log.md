@@ -53,3 +53,6 @@ its audio in / out follow LP grid's (by device name).
 
 ## [2026-12-03] ingest | AUDIO and MIDI tabs (v3.27)
 settings.md: four tabs (LP GRID, KEYTONES, AUDIO, MIDI) in both panels; the filter searches all tabs.
+
+## [2026-12-03] ingest | Detected notes on one-octave keyboards (v3.28)
+pages.md, overview.md: detected notes also show on SND, CLIPS and step-editor keyboards; one-octave keyboards match by note name (any octave), the KEYS piano by exact note.

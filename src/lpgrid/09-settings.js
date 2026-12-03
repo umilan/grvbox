@@ -141,7 +141,7 @@ function ktToggle(on = !ktUI) { ktUI = on; ktSync(); say(ktUI ? 'Keytones \u00b7
 window.addEventListener('message', e => {
   if (KT_HOSTED && e.source === window.parent) { // from keytones (the page around LP grid)
     const d = e.data || {};
-    if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
+    if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode >= 1 && activeMode <= 3 && !onOverlay()) renderPads(); } // KEYS, CLIPS and SND show keys
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
     else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab(d.tab || 'lp'); }
     else if (d.kt === 'closeLpSettings') { ioKeepPanel = true; ioOpen(false); ioKeepPanel = false; } // keytones closed its sidebar
@@ -160,7 +160,7 @@ window.addEventListener('message', e => {
   else if (d.kt === 'lpSettings') { ioDlg.classList.toggle('over', ktUI); ioOpen(true); ioTab(d.tab || 'lp'); } // the LP GRID tab in the keytones panel
   else if (d.kt === 'back') ktToggle(false); // its \u2190 LP grid button (in the keytones top bar)
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
-  else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
+  else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode >= 1 && activeMode <= 3 && !onOverlay()) renderPads(); } // KEYS, CLIPS and SND show keys
 });
 if (KT_HOSTED) ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) e.hidden = true; }); // (keytones' top bar shows the version)
 if (!KT_HOSTED) ['appVer', 'appVer2'].forEach(id => { const e = document.getElementById(id); if (e) { e.style.cursor = 'pointer'; e.title = 'Keytones (note detection)'; e.addEventListener('click', () => ktToggle()); } });

@@ -8,7 +8,7 @@ function renderPads() {
     if (tone !== 'white') b.classList.add(tone);
     b.classList.toggle('faded', !!d.faded);
     b.classList.toggle('multi', !!d.multi); // several lines (a step's notes): smaller text
-    b.classList.toggle('ktdet', ktNotes.size > 0 && activeMode === 3 && !onOverlay() && !xyPad && (!kitKeys() || r >= 6) && ktNotes.has(keysNote(r, c))); // detected by keytones (kit / loop tracks: only on the keyboard rows, not the drum or slice pads)
+    b.classList.toggle('ktdet', ktDetected(r, c)); // detected by keytones
     b.classList.toggle('colhl', !!d.hl && !tokOff('column'));
     if (b.textContent !== (d.label || '')) b.textContent = d.label || '';
     const inactive = d.tone === 'off' || d.tone === 'gap';
@@ -795,4 +795,27 @@ function meterDesc(r, c) {
   const on = meterLvl[c] >= pos - .5, peak = !on && Math.round(meterPeak[c]) === Math.round(pos) && meterPeak[c] > .5;
   const label = lv === 0 ? `${c + 1}` : '';
   return { label, tone: on || peak ? tone : 'empty', faded: silent || peak };
+}
+
+/* detected notes (keytones) on the keys on show. A full keyboard (KEYS piano, fret) marks the exact note; a one-octave
+   keyboard (SND, CLIPS, the step editor, KEYS on kit / loop tracks) marks the note in whatever octave it is heard.
+   Drum, slice and other pads are never marked. */
+function ktDetected(r, c) {
+  if (!ktNotes.size || onOverlay() || xyPad) return false;
+  const tr = S.tracks[curTrack];
+  let n = null, oneOct = false;
+  if (activeMode === 3) { if (kitKeys()) { if (r < 6) return false; oneOct = true; } n = keysNote(r, c); }
+  else if (activeMode === 2 && !page2) { if (r < 6) return false; n = clipsKeyNote(r, c); oneOct = true; }
+  else if (activeMode === 2 && page2) {
+    if (tr.loop >= 0 && loopSlots[tr.loop]) return false;
+    const L = stepLayout(tr.clips[tr.active]);
+    if (r < L.kbStart || oneNotePad(tr, L, r, c)) return false;
+    n = pianoNote(r - L.kbStart, c, L.pairs, L.base); oneOct = L.pairs === 1;
+  }
+  else if (activeMode === 1 && !page2) { if (r < 6 || isAllPad(r, c) || isLoopTrack(tr) || octKey(r, c)) return false; n = miniKey(r, c); oneOct = true; }
+  if (n === null || n === undefined) return false;
+  if (!oneOct) return ktNotes.has(n);
+  const pc = ((n % 12) + 12) % 12;
+  for (const m of ktNotes) if (((m % 12) + 12) % 12 === pc) return true;
+  return false;
 }
