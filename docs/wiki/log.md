@@ -46,3 +46,7 @@ midi-learn.md: 16 colours a beat.
 
 ## [2026-12-03] ingest | held Launchpad pads don't retrigger (v3.25)
 layouts.md: repeated note-ons / aftertouch from a held pad are ignored (lpHeldHw).
+
+## [2026-12-03] ingest | Audio & MIDI settings merged (v3.26)
+settings.md: on the host page keytones' audio controls join LP grid's Audio section; keytones' AUDIO / MIDI sections go;
+its audio in / out follow LP grid's (by device name).

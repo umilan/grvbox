@@ -6414,8 +6414,33 @@ build();
       #settings-panel:not(.lpg) #ioDlg { display: none !important; }
       #ioDlg [hidden] { display: none !important; }
       #settings-panel.lpg > .sp-header, #settings-panel.lpg > .sp-body { display: none !important; }`;
-    document.head.append(st); panel.append(dlg); return document;
+    document.head.append(st); panel.append(dlg); mergeAudioMidi(dlg); return document;
   };
+  // one Audio and one MIDI section: keytones' audio controls join LP grid's Audio section; keytones' audio in / out
+  // follow LP grid's Input / Output; keytones' own AUDIO and MIDI sections go (its MIDI is off here: LP grid owns MIDI)
+  function mergeAudioMidi(dlg) {
+    const st = document.createElement('style'); st.textContent = '.kt-merged-away { display: none !important; } #ioDlg .kt-merged { margin: 6px 0; }'; document.head.append(st);
+    const body = panel.querySelector('.sp-body'), rowOf = id => { const e = document.getElementById(id); return e && e.closest('.sp-row'); };
+    const sec = dlg.querySelector('#ioAudioOut') && dlg.querySelector('#ioAudioOut').closest('section');
+    if (sec) {
+      const h = document.createElement('h4'); h.textContent = 'Keytones · detection & keys'; sec.append(h);
+      ['mic-onoff-select', 'call-mode-select', 'wave-select', 'sound-oct-select'].forEach(id => { const r = rowOf(id); if (r) { r.classList.add('kt-merged'); sec.append(r); } });
+    }
+    [...body.querySelectorAll(':scope > .sp-section-label')].filter(l => /^(AUDIO|MIDI)$/.test(l.textContent.trim())).forEach(l => {
+      l.classList.add('kt-merged-away');
+      for (let e = l.nextElementSibling; e && !e.classList.contains('sp-section-label'); e = e.nextElementSibling) e.classList.add('kt-merged-away');
+      const prev = l.previousElementSibling; if (prev && prev.classList.contains('sp-divider')) prev.classList.add('kt-merged-away');
+    });
+    const follow = (lpSel, ktId) => {
+      const l = dlg.querySelector(lpSel), k = document.getElementById(ktId); if (!l || !k) return;
+      const apply = () => { const v = l.value; if (v === '__out') return; // ('What I hear' is keytones' Listen to: App sound)
+        const name = (l.selectedOptions[0] && l.selectedOptions[0].textContent || '').trim();
+        const o = v === '' ? k.options[0] : [...k.options].find(x => x.value === v) || [...k.options].find(x => x.textContent.trim() === name); // (the two pages see different device ids: match by name)
+        if (o && k.value !== o.value) { k.value = o.value; k.dispatchEvent(new Event('change', { bubbles: true })); } };
+      l.addEventListener('change', apply);
+    };
+    follow('#ioAudioIn', 'audio-in-select'); follow('#ioAudioOut', 'audio-out-select');
+  }
   const showLp = on => { panel.classList.toggle('lpg', on); if (on) openKt(true); };
   new MutationObserver(() => { // keytones closed its sidebar (⚙, swipe, ✕) while LP grid's settings showed: close those too
     if (!panel.classList.contains('open') && panel.classList.contains('lpg')) { panel.classList.remove('lpg'); toLp({ kt: 'closeLpSettings' }); }
