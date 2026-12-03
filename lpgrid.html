@@ -506,7 +506,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.29';
+const APP_VERSION = 'v3.30';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -5213,9 +5213,9 @@ function ioTabSections() {
 }
 function ioMarkFirst() { let first = true; ioDoc.querySelectorAll('#ioMain > section').forEach(sec => { const on = !sec.classList.contains('io-offtab') && !sec.classList.contains('io-filtered'); sec.classList.toggle('io-first', on && first); if (on) first = false; }); }
 function ioTab(t) {
+  if (!$io('ioEd').hidden) edOpen(false); // a tab tap leaves the theme editor
   if (t === 'kt' && KT_HOSTED) { ioKeepPanel = true; ioDlg.close(); ioKeepPanel = false; toHost({ lp: 'ktSettings' }); return; } // keytones shows its own settings in the same sidebar
   if (t === 'kt' && ktUI) { ioOpen(false); if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'openSettings' }, '*'); return; } // on the keytones screen: its own panel
-  if (t === 'kt') edOpen(false);
   ioDoc.querySelectorAll('#ioTabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.t === t)));
   if (t !== 'kt') { ioCurTab = t; ioTabSections(); }
   $io('ioMain').hidden = t === 'kt'; $io('ioKt').hidden = t !== 'kt';
@@ -5591,6 +5591,7 @@ $io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStor
    LP GRID tab: hides the rows that don't match (a matching section heading keeps its section) and lists matching
    grid settings, which live on the pads (SETTINGS key). KEYTONES tab: keytones filters its own panel. */
 function ioFilter() {
+  if (!$io('ioEd').hidden) edOpen(false); // typing a filter leaves the theme editor
   ioTabSections();
   const q = $io('ioFind').value.trim().toLowerCase();
   ioDoc.querySelectorAll('#ioMain > section').forEach(sec => {

@@ -59,3 +59,6 @@ pages.md, overview.md: detected notes also show on SND, CLIPS and step-editor ke
 
 ## [2026-12-03] ingest | KITS tab colour (v3.29)
 pages.md: SND KITS slots use the same pad colour as the other sound tabs (tone white, not kit).
+
+## [2026-12-03] ingest | Tabs leave the theme editor (v3.30)
+themes.md: a Settings tab tap or a filter text closes the theme editor (before, the tab changed behind it).
