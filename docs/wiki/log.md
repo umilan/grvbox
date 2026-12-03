@@ -40,3 +40,6 @@ gestures.md: the 1–8 keys tap / hold like the track buttons when TRACK PAGES i
 
 ## [2026-12-03] ingest | faster MIDI learn rainbow (v3.23)
 midi-learn.md: the rainbow cycles 8 colours a beat (4× faster).
+
+## [2026-12-03] ingest | MIDI learn rainbow faster again (v3.24)
+midi-learn.md: 16 colours a beat.

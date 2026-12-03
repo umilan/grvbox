@@ -505,7 +505,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.23';
+const APP_VERSION = 'v3.24';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -5571,7 +5571,7 @@ $io('ioFind').addEventListener('input', ioFilter);
 ioDlg.addEventListener('close', () => { if ($io('ioFind').value) { $io('ioFind').value = ''; ioFilter(); } });
 
 /* ---------- MIDI LEARN ----------
-   Hold SETTINGS = listen (it cycles the rainbow, 8 colours a beat of the tap tempo). Touch the pad, button or fader to
+   Hold SETTINGS = listen (it cycles the rainbow, 16 colours a beat of the tap tempo). Touch the pad, button or fader to
    control (it cycles too), then move a knob / press a key on your MIDI device: the two are linked, both flash and
    listening stops. Hold SETTINGS again = stop without linking. Each link is one UNDO step. Links are stored in
    prefs.midiMap as { port, type: 'cc' | 'note', ch, num, target }; a pad target remembers its page, and a fader
@@ -5591,7 +5591,7 @@ function learnTick() {
   if (!learn) return;
   const [h, led] = RAINBOW[learnStep++ % RAINBOW.length];
   paintLearn(learnEls(), `hsl(${h} 90% 55%)`, led);
-  learnT = setTimeout(learnTick, 60000 / S.bpm / 8); // 8 colours a beat (was 2: four times faster since v3.23)
+  learnT = setTimeout(learnTick, Math.max(16, 60000 / S.bpm / 16)); // 16 colours a beat (v3.24; at most one per screen frame)
 }
 function startLearn() {
   learn = { target: lastTweak }; learnStep = 0; clearTimeout(learnT); learnTick();

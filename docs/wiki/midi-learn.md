@@ -2,13 +2,13 @@
 title: MIDI learn
 summary: Linking knobs, faders and keys of your MIDI devices to pads, buttons and faders.
 sources: [src/lpgrid/09-settings.js (MIDI LEARN), src/lpgrid/02-state.js (onMidi), src/lpgrid/03-history.js]
-updated: v3.23
+updated: v3.24
 ---
 
 # MIDI learn
 
 1. **Hold SETTINGS** (600 ms; the round SETTINGS button, on screen or the Launchpad) — listening starts. The
-   button cycles the rainbow at **8 colours a beat** of the tap tempo (screen and LED; was 2 a beat before v3.23). A tap still opens SETTINGS.
+   button cycles the rainbow at **16 colours a beat** of the tap tempo (screen and LED; 2 a beat until v3.23, 8 in v3.23). A tap still opens SETTINGS.
 2. **Touch the pad, button or fader** to control (screen or Launchpad). The last one touched is the target and
    cycles the rainbow too (a pad only while its page shows). Touching another changes the target.
 3. **Move a control on your MIDI device** (CC or note) — the two are linked; both **flash** white and listening stops.
