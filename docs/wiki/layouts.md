@@ -2,7 +2,7 @@
 title: Layouts
 summary: Controller layouts (PRO, Mini), LAYOUTS + geo(), adding a controller.
 sources: [src/lpgrid/07-pages.js (LAYOUTS), src/lpgrid/08-render.js (placeOf, applyLayout, hwId)]
-updated: v3.15
+updated: v3.25
 ---
 
 # Layouts
@@ -16,6 +16,10 @@ updated: v3.15
 | left column | A PROJECTS … H SETTINGS | — |
 
 AUTO (Settings) picks the layout from the connected Launchpad's name (`hwOfName`: Mini / X → mini).
+
+Launchpad input: a press counts once — the same message on its second port within 25 ms, a repeated note-on /
+CC while that pad is still held (`lpHeldHw`), and pressure (aftertouch) are ignored, so a held note repeats only
+with REPEAT or ARP.
 
 ## In code
 - `LAYOUTS` (`07-pages.js`): `{ topRow, rows, arrows }` per controller; `LY()` = the current one;

@@ -43,3 +43,6 @@ midi-learn.md: the rainbow cycles 8 colours a beat (4× faster).
 
 ## [2026-12-03] ingest | MIDI learn rainbow faster again (v3.24)
 midi-learn.md: 16 colours a beat.
+
+## [2026-12-03] ingest | held Launchpad pads don't retrigger (v3.25)
+layouts.md: repeated note-ons / aftertouch from a held pad are ignored (lpHeldHw).

@@ -225,13 +225,20 @@ function onClock(b) {
   }
 }
 const lpRecent = new Map(); // message → time, to count a press that arrives on two Launchpad ports once
+const lpHeldHw = new Set(); // Launchpad pads / buttons held right now ('n<note>' / 'c<cc>')
 function onMidi(id, data, port = '') {
   if (data[0] >= 0xf8) { if (prefs.clockIn) onClock(data[0]); return; }
   const cmd = data[0] & 0xf0, n = data[1], vel = data[2];
   if (id === 'lp') { // the Launchpad is the grid: its buttons press the buttons on screen
+    if (cmd === 0xa0 || cmd === 0xd0) return; // pressure (aftertouch) while a pad is held: not a press
     const key = `${data[0]} ${n} ${vel > 0}`, now = performance.now();
     if (now - (lpRecent.get(key) || -1e9) < 25) return; // same message from the other port
     lpRecent.set(key, now);
+    // a pad / button already held sends its press again (some Launchpads repeat note-on as the pressure changes):
+    // ignore it, so a held note sounds once and repeats only with REPEAT / ARP
+    const isDown = (cmd === 0x90 || cmd === 0xb0) && vel > 0, hk = `${cmd === 0xb0 ? 'c' : 'n'}${n}`;
+    if (isDown && lpHeldHw.has(hk)) return;
+    if (isDown) lpHeldHw.add(hk); else lpHeldHw.delete(hk);
     if (vel > 0) lpDiag.last = `${cmd === 0xb0 ? 'CC' : 'note'} ${n}`;
     const before = `${MODES[activeMode]}${page2 ? ' p2' : ''}`;
     pressVel = cmd === 0x90 && vel > 0 ? vel / 127 : 1; // velocity-sensitive pads (Launchpad Pro)
