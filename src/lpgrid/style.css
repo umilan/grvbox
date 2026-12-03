@@ -148,7 +148,8 @@
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
   #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 0 0 8px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
   .grid .btn.btn.learning { background: var(--learn-bg) !important; color: #000 !important; box-shadow: none !important; transition: none !important; } /* MIDI learn */
-  #ioDlg .io .io-filtered { display: none !important; }
+  #ioDlg .io .io-filtered, #ioDlg .io .io-offtab { display: none !important; }
+  #ioDlg .io .iotabs button { padding-left: 4px; padding-right: 4px; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
   #ioDlg, .lppal { --kt-h: var(--kt-ui-h, 240); --kt-sat: var(--kt-ui-sat, 1); --kt-ht: calc(var(--kt-h) + 5); /* keytones' UI hue / tint (Settings > COLORS > UI) */
@@ -191,8 +192,8 @@
   #ioDlg .io header { margin-bottom: 20px; } /* spacing as in keytones' panel: 20 px under the header, 16 px under the tabs, 8 px under the filter */
   #ioDlg .io .iouirow { margin: 0 0 8px; }
   #ioDlg .io .iotabs { margin: 0 0 16px; }
-  #ioDlg #ioMain > section:first-child { border-top: 0; margin-top: 0; }
-  #ioDlg #ioMain > section:first-child > h3 { margin-top: 15px; }
+  #ioDlg #ioMain > section.io-first { border-top: 0; margin-top: 0; } /* the first section on show (per tab) */
+  #ioDlg #ioMain > section.io-first > h3 { margin-top: 15px; }
   .lppal { background: var(--kt-pop); border: 1px solid rgba(255,255,255,.14); border-radius: var(--kt-r); box-shadow: 0 6px 18px rgba(0,0,0,.5); color: var(--kt-text); font: 600 11px/1.3 ui-monospace, monospace; }
   .lppal .cells .colh { color: var(--kt-dim); }
   #ioDlg.over { z-index: 950; } /* opened from the keytones screen: above it */

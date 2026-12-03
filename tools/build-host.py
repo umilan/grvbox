@@ -138,12 +138,12 @@ bridge = "<script>\n" + open(os.path.join(os.path.dirname(os.path.abspath(__file
   const body = document.querySelector('#settings-panel .sp-body');
   if (body) {
     const tabs = document.createElement('div'); tabs.className = 'sp-seg lpgrid-tabs'; tabs.style.marginBottom = '8px';
-    tabs.innerHTML = '<button type="button" data-t="lp">LP GRID</button><button type="button" class="active" data-t="kt">KEYTONES</button>';
-    tabs.querySelectorAll('button').forEach(b => { b.style.flex = '1'; });
-    tabs.querySelector('[data-t="lp"]').addEventListener('click', () => {
+    tabs.innerHTML = '<button type="button" data-t="lp">LP GRID</button><button type="button" class="active" data-t="kt">KEYTONES</button><button type="button" data-t="audio">AUDIO</button><button type="button" data-t="midi">MIDI</button>';
+    tabs.querySelectorAll('button').forEach(b => { b.style.flex = '1'; b.style.paddingLeft = b.style.paddingRight = '4px'; });
+    tabs.querySelectorAll('[data-t="lp"], [data-t="audio"], [data-t="midi"]').forEach(b => b.addEventListener('click', () => {
       if (currentView !== 'launchpad') setView('launchpad');
-      toLp({ kt: 'openLpSettings' }); // (LP grid's settings take over this sidebar)
-    });
+      toLp({ kt: 'openLpSettings', tab: b.dataset.t }); // (LP grid's settings take over this sidebar, on that tab)
+    }));
     body.insertBefore(tabs, body.firstChild);
     const find = document.createElement('input'); find.type = 'search'; find.className = 'sp-select lpgrid-find'; find.placeholder = 'Filter settings\u2026';
     find.setAttribute('aria-label', 'Filter settings'); find.style.cssText = 'width:100%;margin-bottom:8px;background-image:none;padding-right:10px';

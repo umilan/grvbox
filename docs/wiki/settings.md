@@ -2,13 +2,13 @@
 title: Settings
 summary: Grid settings (pads) and the Settings panel, with defaults.
 sources: [src/lpgrid/02-state.js (PREFS), src/lpgrid/markup.html, src/lpgrid/09-settings.js]
-updated: v3.26
+updated: v3.27
 ---
 
 # Settings
 
 Two places: **grid settings** (SETTINGS key, on the pads — `PREFS`) and the **Settings panel** (⚙, a side
-panel with LP GRID / KEYTONES tabs and a filter box at the top). Both are saved in `lpgrid-prefs`. The panel uses keytones' look and follows keytones' **UI hue / tint**
+panel with LP GRID / KEYTONES / AUDIO / MIDI tabs and a filter box at the top). Both are saved in `lpgrid-prefs`. The panel uses keytones' look and follows keytones' **UI hue / tint**
 (keytones Settings > COLORS > UI; read from `keytones-ui-hue-v1` / `keytones-ui-tint-v1`, live via the `storage` event).
 
 ## Grid settings (pads)
@@ -33,7 +33,11 @@ Under the tabs (and at the top of keytones' panel): type to hide every row that 
 section heading keeps its whole section. LP grid's box also lists matching **grid settings** (they live on the
 pads) and filters keytones' panel with the same text.
 
-## Settings panel (LP GRID tab)
+## Settings panel tabs
+LP GRID = Screen, Controller & theme, Diagnostics · KEYTONES = keytones' settings · AUDIO and MIDI = those sections
+(both apps' audio merged). A section's tab is its `data-tab` (none = LP GRID); a filter text searches every tab.
+
+## Settings panel sections
 | section | items |
 |---|---|
 | Screen | LP GRID / KEYTONES (only when LP grid runs on its own) |

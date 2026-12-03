@@ -6405,13 +6405,13 @@ if (window.KT_EMBED) {
   const body = document.querySelector('#settings-panel .sp-body');
   if (body) {
     const tabs = document.createElement('div'); tabs.className = 'sp-seg lpgrid-tabs'; tabs.setAttribute('role', 'tablist');
-    tabs.innerHTML = '<button type="button" role="tab" data-t="lp">LP GRID</button><button type="button" role="tab" class="active" data-t="kt">KEYTONES</button>';
+    tabs.innerHTML = '<button type="button" role="tab" data-t="lp">LP GRID</button><button type="button" role="tab" class="active" data-t="kt">KEYTONES</button><button type="button" role="tab" data-t="audio">AUDIO</button><button type="button" role="tab" data-t="midi">MIDI</button>';
     tabs.style.cssText = 'margin-bottom:8px'; tabs.querySelectorAll('button').forEach(b => { b.style.flex = '1'; });
-    tabs.querySelector('[data-t="lp"]').addEventListener('click', () => {
+    tabs.querySelectorAll('[data-t="lp"], [data-t="audio"], [data-t="midi"]').forEach(b => b.addEventListener('click', () => {
       const sb = document.getElementById('settings-btn'), pn = document.getElementById('settings-panel');
       if (sb && pn && pn.classList.contains('open')) sb.click();
-      window.parent.postMessage({ kt: 'lpSettings' }, '*');
-    });
+      window.parent.postMessage({ kt: 'lpSettings', tab: b.dataset.t }, '*');
+    }));
     body.insertBefore(tabs, body.firstChild);
     // Screen switcher (like LP grid's Settings > Screen): LP GRID goes back to LP grid
     const ui = document.createElement('div'); ui.className = 'sp-row lpgrid-ui';

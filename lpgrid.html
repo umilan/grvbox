@@ -160,7 +160,8 @@
   #ioKt { height: calc(100dvh - 120px); } /* the keytones settings frame is laid over this */
   #ioDlg .io .iofind { width: 100%; box-sizing: border-box; margin: 0 0 8px; background: var(--kt-surface); border: 1px solid var(--kt-line); border-radius: var(--kt-r); color: var(--kt-text); font: 600 var(--kt-fs)/1.2 ui-monospace, monospace; letter-spacing: var(--kt-ls); padding: 8px 10px; }
   .grid .btn.btn.learning { background: var(--learn-bg) !important; color: #000 !important; box-shadow: none !important; transition: none !important; } /* MIDI learn */
-  #ioDlg .io .io-filtered { display: none !important; }
+  #ioDlg .io .io-filtered, #ioDlg .io .io-offtab { display: none !important; }
+  #ioDlg .io .iotabs button { padding-left: 4px; padding-right: 4px; }
   .ktframe.inset { inset: auto; border-radius: 0; background: transparent; color-scheme: normal; }
   /* ---------- Settings in the keytones style (its tokens and components: sp-seg, sp-select, sp-check) ---------- */
   #ioDlg, .lppal { --kt-h: var(--kt-ui-h, 240); --kt-sat: var(--kt-ui-sat, 1); --kt-ht: calc(var(--kt-h) + 5); /* keytones' UI hue / tint (Settings > COLORS > UI) */
@@ -203,8 +204,8 @@
   #ioDlg .io header { margin-bottom: 20px; } /* spacing as in keytones' panel: 20 px under the header, 16 px under the tabs, 8 px under the filter */
   #ioDlg .io .iouirow { margin: 0 0 8px; }
   #ioDlg .io .iotabs { margin: 0 0 16px; }
-  #ioDlg #ioMain > section:first-child { border-top: 0; margin-top: 0; }
-  #ioDlg #ioMain > section:first-child > h3 { margin-top: 15px; }
+  #ioDlg #ioMain > section.io-first { border-top: 0; margin-top: 0; } /* the first section on show (per tab) */
+  #ioDlg #ioMain > section.io-first > h3 { margin-top: 15px; }
   .lppal { background: var(--kt-pop); border: 1px solid rgba(255,255,255,.14); border-radius: var(--kt-r); box-shadow: 0 6px 18px rgba(0,0,0,.5); color: var(--kt-text); font: 600 11px/1.3 ui-monospace, monospace; }
   .lppal .cells .colh { color: var(--kt-dim); }
   #ioDlg.over { z-index: 950; } /* opened from the keytones screen: above it */
@@ -427,7 +428,7 @@
   <form method="dialog" class="io">
     <header><h2 id="ioTitle">Settings</h2><span class="hdbtns"><button type="button" class="info" id="ioEdInfo" hidden aria-label="About theme colours" aria-expanded="false" title="About theme colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5v.01"/></svg></button><button type="submit" class="x" aria-label="Close">&times;</button></span></header>
     <div class="row iouirow">Screen <div class="hw" id="ioUi" role="radiogroup" aria-label="Screen"><button type="button" role="radio" data-u="lp" aria-checked="true">LP GRID</button><button type="button" role="radio" data-u="kt" aria-checked="false">KEYTONES</button></div></div>
-    <div class="hw iotabs" id="ioTabs" role="tablist" aria-label="Settings for"><button type="button" role="tab" data-t="lp" aria-checked="true">LP GRID</button><button type="button" role="tab" data-t="kt" aria-checked="false">KEYTONES</button></div>
+    <div class="hw iotabs" id="ioTabs" role="tablist" aria-label="Settings for"><button type="button" role="tab" data-t="lp" aria-checked="true">LP GRID</button><button type="button" role="tab" data-t="kt" aria-checked="false">KEYTONES</button><button type="button" role="tab" data-t="audio" aria-checked="false">AUDIO</button><button type="button" role="tab" data-t="midi" aria-checked="false">MIDI</button></div>
     <input type="search" id="ioFind" class="iofind" placeholder="Filter settings…" aria-label="Filter settings" autocomplete="off">
     <p class="note" id="ioFindPads" hidden></p>
     <div id="ioKt" hidden></div>
@@ -454,7 +455,7 @@
       <label class="row check"><input type="checkbox" id="ioSplit"> Launchpad and screen show their own pages (e.g. KEYS on the Launchpad, CLIPS on screen)</label>
       <p class="note">The layout is picked automatically when a Launchpad is connected. Each theme also sets the Launchpad LED colours.</p>
     </section>
-    <section>
+    <section data-tab="midi">
       <h3>MIDI</h3>
       <p class="note" id="ioMidiState"></p>
       <button type="button" id="ioMidiOn">Turn on MIDI</button>
@@ -476,7 +477,7 @@
       <label class="row check"><input type="checkbox" id="ioClockOut"> Send MIDI clock</label>
       <label class="row check"><input type="checkbox" id="ioClockIn"> Follow incoming MIDI clock</label>
     </section>
-    <section>
+    <section data-tab="audio">
       <h3>Audio</h3>
       <label class="row">Output <select id="ioAudioOut"></select></label>
       <label class="row">Input <select id="ioAudioIn" aria-label="Audio input (recording loops)"></select></label>
@@ -505,7 +506,7 @@
 
 <script>
 /* ============================== DATA ============================== */
-const APP_VERSION = 'v3.26';
+const APP_VERSION = 'v3.27';
 // browser storage was named after the app's first name (groovebox-*): moved once to lpgrid-* (v3.08)
 try {
   [['groovebox-prefs', 'lpgrid-prefs'], ['groovebox-labels-v3', 'lpgrid-labels'], ['groovebox-template', 'lpgrid-template'],
@@ -5179,11 +5180,21 @@ const KT_HOSTED = (() => { try { return window.parent !== window && !!window.par
 const toHost = m => { if (KT_HOSTED) window.parent.postMessage(m, '*'); };
 const ktVoices = new Map(); // notes keytones is playing here: 'track:note' \u2192 voice
 let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set(), ktSet = false; // ktSet: Settings > KEYTONES tab open
-function ioTab(t) { // Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings panel, shown in the same place)
+// Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings, shown in the same place) \u00b7 AUDIO \u00b7 MIDI (both apps', merged).
+// A section of LP grid's panel belongs to the tab in its data-tab (none = LP GRID); a filter text searches every tab.
+let ioCurTab = 'lp';
+function ioTabSections() {
+  const q = $io('ioFind') && $io('ioFind').value.trim();
+  ioDoc.querySelectorAll('#ioMain > section').forEach(sec => sec.classList.toggle('io-offtab', !q && (sec.dataset.tab || 'lp') !== ioCurTab));
+  ioMarkFirst();
+}
+function ioMarkFirst() { let first = true; ioDoc.querySelectorAll('#ioMain > section').forEach(sec => { const on = !sec.classList.contains('io-offtab') && !sec.classList.contains('io-filtered'); sec.classList.toggle('io-first', on && first); if (on) first = false; }); }
+function ioTab(t) {
   if (t === 'kt' && KT_HOSTED) { ioKeepPanel = true; ioDlg.close(); ioKeepPanel = false; toHost({ lp: 'ktSettings' }); return; } // keytones shows its own settings in the same sidebar
   if (t === 'kt' && ktUI) { ioOpen(false); if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'openSettings' }, '*'); return; } // on the keytones screen: its own panel
   if (t === 'kt') edOpen(false);
   ioDoc.querySelectorAll('#ioTabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.t === t)));
+  if (t !== 'kt') { ioCurTab = t; ioTabSections(); }
   $io('ioMain').hidden = t === 'kt'; $io('ioKt').hidden = t !== 'kt';
   ktSet = t === 'kt' && ioDlg.open; ktSync();
 }
@@ -5222,7 +5233,7 @@ window.addEventListener('message', e => {
     const d = e.data || {};
     if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
-    else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
+    else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab(d.tab || 'lp'); }
     else if (d.kt === 'closeLpSettings') { ioKeepPanel = true; ioOpen(false); ioKeepPanel = false; } // keytones closed its sidebar
     else if (d.kt === 'err') logError(d.msg, d.stack, 'keytones'); // keytones' own errors land in the same log
     else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
@@ -5236,7 +5247,7 @@ window.addEventListener('message', e => {
   if (!ktFrame || e.source !== ktFrame.contentWindow) return;
   const d = e.data || {};
   if (d.kt === 'ready') { ktReady = true; ktFrame.contentWindow.postMessage({ kt: 'ver', v: APP_VERSION }, '*'); ktSync(); }
-  else if (d.kt === 'lpSettings') { ioDlg.classList.toggle('over', ktUI); ioOpen(true); ioTab('lp'); } // the LP GRID tab in the keytones panel
+  else if (d.kt === 'lpSettings') { ioDlg.classList.toggle('over', ktUI); ioOpen(true); ioTab(d.tab || 'lp'); } // the LP GRID tab in the keytones panel
   else if (d.kt === 'back') ktToggle(false); // its \u2190 LP grid button (in the keytones top bar)
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
   else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
@@ -5557,6 +5568,7 @@ $io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStor
    LP GRID tab: hides the rows that don't match (a matching section heading keeps its section) and lists matching
    grid settings, which live on the pads (SETTINGS key). KEYTONES tab: keytones filters its own panel. */
 function ioFilter() {
+  ioTabSections();
   const q = $io('ioFind').value.trim().toLowerCase();
   ioDoc.querySelectorAll('#ioMain > section').forEach(sec => {
     const head = sec.querySelector('h3'), headHit = !!q && head && head.textContent.toLowerCase().includes(q);
@@ -5569,6 +5581,7 @@ function ioFilter() {
     sec.classList.toggle('io-filtered', !!q && !any);
   });
   const pads = q ? [...new Set(PREFS.filter(p => p && `${p.label} ${p.name}`.toLowerCase().includes(q)).map(p => `${p.label.replace(/\n/g, ' ')} (${p.name})`))] : [];
+  ioMarkFirst();
   $io('ioFindPads').hidden = !pads.length;
   $io('ioFindPads').textContent = pads.length ? `On the pads (SETTINGS key): ${pads.slice(0, 6).join(' \u00b7 ')}${pads.length > 6 ? ' \u2026' : ''}` : '';
   if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'filter', q }, '*');
@@ -5715,6 +5728,8 @@ if (KT_HOSTED) try {
     addEventListener('storage', () => ioSyncVars()); // (keytones' UI tint)
   }
 } catch (e) { logError('Settings panel could not move into keytones: ' + e.message, e.stack); }
+
+ioTabSections();
 </script>
 
 </body>

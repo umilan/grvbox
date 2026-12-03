@@ -90,11 +90,21 @@ const KT_HOSTED = (() => { try { return window.parent !== window && !!window.par
 const toHost = m => { if (KT_HOSTED) window.parent.postMessage(m, '*'); };
 const ktVoices = new Map(); // notes keytones is playing here: 'track:note' \u2192 voice
 let ktFrame = null, ktUI = false, ktReady = false, ktNotes = new Set(), ktSet = false; // ktSet: Settings > KEYTONES tab open
-function ioTab(t) { // Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings panel, shown in the same place)
+// Settings tabs: LP GRID (this app) \u00b7 KEYTONES (its settings, shown in the same place) \u00b7 AUDIO \u00b7 MIDI (both apps', merged).
+// A section of LP grid's panel belongs to the tab in its data-tab (none = LP GRID); a filter text searches every tab.
+let ioCurTab = 'lp';
+function ioTabSections() {
+  const q = $io('ioFind') && $io('ioFind').value.trim();
+  ioDoc.querySelectorAll('#ioMain > section').forEach(sec => sec.classList.toggle('io-offtab', !q && (sec.dataset.tab || 'lp') !== ioCurTab));
+  ioMarkFirst();
+}
+function ioMarkFirst() { let first = true; ioDoc.querySelectorAll('#ioMain > section').forEach(sec => { const on = !sec.classList.contains('io-offtab') && !sec.classList.contains('io-filtered'); sec.classList.toggle('io-first', on && first); if (on) first = false; }); }
+function ioTab(t) {
   if (t === 'kt' && KT_HOSTED) { ioKeepPanel = true; ioDlg.close(); ioKeepPanel = false; toHost({ lp: 'ktSettings' }); return; } // keytones shows its own settings in the same sidebar
   if (t === 'kt' && ktUI) { ioOpen(false); if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'openSettings' }, '*'); return; } // on the keytones screen: its own panel
   if (t === 'kt') edOpen(false);
   ioDoc.querySelectorAll('#ioTabs button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.t === t)));
+  if (t !== 'kt') { ioCurTab = t; ioTabSections(); }
   $io('ioMain').hidden = t === 'kt'; $io('ioKt').hidden = t !== 'kt';
   ktSet = t === 'kt' && ioDlg.open; ktSync();
 }
@@ -133,7 +143,7 @@ window.addEventListener('message', e => {
     const d = e.data || {};
     if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
     else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); }
-    else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab('lp'); }
+    else if (d.kt === 'openLpSettings') { ioOpen(true); ioTab(d.tab || 'lp'); }
     else if (d.kt === 'closeLpSettings') { ioKeepPanel = true; ioOpen(false); ioKeepPanel = false; } // keytones closed its sidebar
     else if (d.kt === 'err') logError(d.msg, d.stack, 'keytones'); // keytones' own errors land in the same log
     else if (d.kt === 'play') { // keytones' keys (on screen / computer keyboard) play an LP grid track
@@ -147,7 +157,7 @@ window.addEventListener('message', e => {
   if (!ktFrame || e.source !== ktFrame.contentWindow) return;
   const d = e.data || {};
   if (d.kt === 'ready') { ktReady = true; ktFrame.contentWindow.postMessage({ kt: 'ver', v: APP_VERSION }, '*'); ktSync(); }
-  else if (d.kt === 'lpSettings') { ioDlg.classList.toggle('over', ktUI); ioOpen(true); ioTab('lp'); } // the LP GRID tab in the keytones panel
+  else if (d.kt === 'lpSettings') { ioDlg.classList.toggle('over', ktUI); ioOpen(true); ioTab(d.tab || 'lp'); } // the LP GRID tab in the keytones panel
   else if (d.kt === 'back') ktToggle(false); // its \u2190 LP grid button (in the keytones top bar)
   else if (d.kt === 'algoNow') { prefs.ktAlgo = d.id; savePrefs(); if (appSettings) render(); } // picked on the keytones screen: grid settings follow
   else if (d.kt === 'notes') { ktNotes = new Set(d.notes || []); if (activeMode === 3 && !onOverlay()) renderPads(); }
@@ -468,6 +478,7 @@ $io('ioErrClear').addEventListener('click', () => { errLog = []; try { localStor
    LP GRID tab: hides the rows that don't match (a matching section heading keeps its section) and lists matching
    grid settings, which live on the pads (SETTINGS key). KEYTONES tab: keytones filters its own panel. */
 function ioFilter() {
+  ioTabSections();
   const q = $io('ioFind').value.trim().toLowerCase();
   ioDoc.querySelectorAll('#ioMain > section').forEach(sec => {
     const head = sec.querySelector('h3'), headHit = !!q && head && head.textContent.toLowerCase().includes(q);
@@ -480,6 +491,7 @@ function ioFilter() {
     sec.classList.toggle('io-filtered', !!q && !any);
   });
   const pads = q ? [...new Set(PREFS.filter(p => p && `${p.label} ${p.name}`.toLowerCase().includes(q)).map(p => `${p.label.replace(/\n/g, ' ')} (${p.name})`))] : [];
+  ioMarkFirst();
   $io('ioFindPads').hidden = !pads.length;
   $io('ioFindPads').textContent = pads.length ? `On the pads (SETTINGS key): ${pads.slice(0, 6).join(' \u00b7 ')}${pads.length > 6 ? ' \u2026' : ''}` : '';
   if (ktFrame && ktReady) ktFrame.contentWindow.postMessage({ kt: 'filter', q }, '*');
@@ -626,3 +638,5 @@ if (KT_HOSTED) try {
     addEventListener('storage', () => ioSyncVars()); // (keytones' UI tint)
   }
 } catch (e) { logError('Settings panel could not move into keytones: ' + e.message, e.stack); }
+
+ioTabSections();

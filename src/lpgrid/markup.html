@@ -4,7 +4,7 @@
   <form method="dialog" class="io">
     <header><h2 id="ioTitle">Settings</h2><span class="hdbtns"><button type="button" class="info" id="ioEdInfo" hidden aria-label="About theme colours" aria-expanded="false" title="About theme colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5v.01"/></svg></button><button type="submit" class="x" aria-label="Close">&times;</button></span></header>
     <div class="row iouirow">Screen <div class="hw" id="ioUi" role="radiogroup" aria-label="Screen"><button type="button" role="radio" data-u="lp" aria-checked="true">LP GRID</button><button type="button" role="radio" data-u="kt" aria-checked="false">KEYTONES</button></div></div>
-    <div class="hw iotabs" id="ioTabs" role="tablist" aria-label="Settings for"><button type="button" role="tab" data-t="lp" aria-checked="true">LP GRID</button><button type="button" role="tab" data-t="kt" aria-checked="false">KEYTONES</button></div>
+    <div class="hw iotabs" id="ioTabs" role="tablist" aria-label="Settings for"><button type="button" role="tab" data-t="lp" aria-checked="true">LP GRID</button><button type="button" role="tab" data-t="kt" aria-checked="false">KEYTONES</button><button type="button" role="tab" data-t="audio" aria-checked="false">AUDIO</button><button type="button" role="tab" data-t="midi" aria-checked="false">MIDI</button></div>
     <input type="search" id="ioFind" class="iofind" placeholder="Filter settings…" aria-label="Filter settings" autocomplete="off">
     <p class="note" id="ioFindPads" hidden></p>
     <div id="ioKt" hidden></div>
@@ -31,7 +31,7 @@
       <label class="row check"><input type="checkbox" id="ioSplit"> Launchpad and screen show their own pages (e.g. KEYS on the Launchpad, CLIPS on screen)</label>
       <p class="note">The layout is picked automatically when a Launchpad is connected. Each theme also sets the Launchpad LED colours.</p>
     </section>
-    <section>
+    <section data-tab="midi">
       <h3>MIDI</h3>
       <p class="note" id="ioMidiState"></p>
       <button type="button" id="ioMidiOn">Turn on MIDI</button>
@@ -53,7 +53,7 @@
       <label class="row check"><input type="checkbox" id="ioClockOut"> Send MIDI clock</label>
       <label class="row check"><input type="checkbox" id="ioClockIn"> Follow incoming MIDI clock</label>
     </section>
-    <section>
+    <section data-tab="audio">
       <h3>Audio</h3>
       <label class="row">Output <select id="ioAudioOut"></select></label>
       <label class="row">Input <select id="ioAudioIn" aria-label="Audio input (recording loops)"></select></label>
